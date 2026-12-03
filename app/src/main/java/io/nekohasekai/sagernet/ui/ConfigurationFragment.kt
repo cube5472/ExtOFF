@@ -22,6 +22,7 @@ package io.nekohasekai.sagernet.ui
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -39,6 +40,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.widget.ActionMenuItemView
+import androidx.appcompat.widget.ActionMenuView
 import androidx.appcompat.widget.PopupMenu
 import androidx.appcompat.widget.SearchView
 import androidx.appcompat.widget.Toolbar
@@ -164,6 +167,50 @@ class ConfigurationFragment @JvmOverloads constructor(
         return BitmapDrawable(context.resources, bitmap).also { deadNodeToolbarIcon = it }
     }
 
+    // NextClave: compact toolbar action row with a guaranteed three-dot overflow.
+    // The appcompat style chain (Widget.AppCompat.ActionButton ->
+    // abc_action_button_min_width_material) is supposed to shrink every action
+    // button when that dimen is overridden to 40dp in values/dimens.xml, but the
+    // released build ignores it (measured on-device: the row kept its stock 48dp
+    // pitch), so the widths are pinned here instead. ActionMenuView is a plain
+    // LinearLayout here (the Toolbar measures it AT_MOST), and LinearLayout
+    // measures a child that has a fixed layout width via an EXACTLY spec —
+    // which skips the minimum-width re-measure inside
+    // ActionMenuItemView#onMeasure, so the button finally lands at 40dp.
+    // The collapsed SearchView is a direct ActionMenuView child (not an
+    // ActionMenuItemView), therefore its internal search_button is pinned
+    // instead; that button is GONE while the search is expanded, so the
+    // full-width search stays intact. The overflow button keeps its own ~36dp.
+    // Six actions at 40dp plus the overflow now fit the 360dp bar again:
+    // 5 x 40 (menu items) + 40 (collapsed search) + ~36 (dots) = ~276dp, well
+    // inside the ~283dp the toolbar grants after the 56dp hamburger. The pass
+    // re-runs on every layout pass (menu rebuilds recreate the item views)
+    // and only in narrow portrait, because from screenWidthDp >= 480 or in
+    // landscape ActionMenuItemView shows titles and a pinned width would clip
+    // them.
+    private fun compactToolbarActions() {
+        val config = resources.configuration
+        if (config.orientation != Configuration.ORIENTATION_PORTRAIT
+            || (config.screenWidthDp > 0 && config.screenWidthDp >= 480)
+        ) return
+        val compact = (40 * resources.displayMetrics.density).toInt()
+        for (i in 0 until toolbar.childCount) {
+            val menuView = toolbar.getChildAt(i) as? ActionMenuView ?: continue
+            for (j in 0 until menuView.childCount) {
+                val target = when (val child = menuView.getChildAt(j)) {
+                    is ActionMenuItemView -> child
+                    is SearchView -> child.findViewById<View>(androidx.appcompat.R.id.search_button)
+                    else -> null
+                } ?: continue
+                val lp = target.layoutParams ?: continue
+                if (lp.width != compact) {
+                    lp.width = compact
+                    target.layoutParams = lp
+                }
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -192,6 +239,13 @@ class ConfigurationFragment @JvmOverloads constructor(
             // embed an emoji), so it is attached here programmatically.
             toolbar.menu.findItem(R.id.action_delete_dead_nodes)?.icon =
                 getDeadNodeToolbarIcon(requireContext())
+            // NextClave: pin the compact action-button widths on every layout
+            // pass (see compactToolbarActions) — menu rebuilds recreate the
+            // item views, so this must not be a one-shot call.
+            toolbar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                compactToolbarActions()
+            }
+            compactToolbarActions()
         } else {
             toolbar.setTitle(titleRes)
             toolbar.setNavigationIcon(R.drawable.ic_navigation_close)

@@ -21,19 +21,11 @@
         android:id="@+id/action_delete_dead_nodes"
         android:title="@string/delete_dead_nodes"
         app:showAsAction="always" />
-    <!-- NextClave: ifRoom instead of always — even with every action button at
-         its stock 48dp the row must never outgrow the toolbar: ActionMenuPresenter
-         reserves the 36dp overflow button first and only shows an ifRoom item when
-         the remaining width allows it, so the three-dot overflow is guaranteed to
-         stay visible on the right edge. With the compact 40dp action buttons
-         (values/dimens.xml) this item still fits on the bar; on narrower screens
-         it gracefully moves into the overflow menu instead of clipping the
-         three dots off-screen. -->
     <item
         android:id="@+id/action_update_subscription"
         android:icon="@drawable/ic_baseline_update_24"
         android:title="@string/update_subscription"
-        app:showAsAction="ifRoom" />
+        app:showAsAction="always" />
     <item
         android:id="@+id/action_search"
         android:title="@android:string/search_go"
