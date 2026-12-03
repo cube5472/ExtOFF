@@ -2,17 +2,25 @@
     <dimen name="qrcode_size">264dp</dimen>
     <dimen name="main_list_padding_bottom">88dp</dimen>
     <dimen name="bottom_sheet_padding">8dp</dimen>
-    <!-- NextClave: denser toolbar action icons. AppCompat sizes every menu
-         action button from this dimen (Widget.AppCompat.ActionButton sets
-         android:minWidth=abc_action_button_min_width_material; it is read by
-         ActionMenuItemView AND by the collapsed SearchView search button).
-         With the default 48dp the profiles screen menu (5 icons + search +
-         the 36dp three-dot overflow ≈ 324dp) exceeded the width the Toolbar
-         grants after the 56dp navigation button (~292dp on 360dp appbars);
-         the menu view is measured AT_MOST and clamps to that width, its
-         children are laid out sequentially, so the rightmost child — the
-         three-dot overflow button — ended up beyond the view bounds and was
-         clipped away. 40dp (~276dp menu) fits again with margin on 360dp
-         screens and reads denser, as requested. -->
+    <!-- NextClave: denser toolbar action icons + restored three-dot overflow.
+         Widget.AppCompat.ActionButton sizes every menu action button from this
+         dimen (48dp stock, no extra horizontal padding — verified against the
+         appcompat 1.8.0 sources); the collapsed SearchView search button reads
+         it too via ?attr/actionButtonStyle, while the three-dot overflow keeps
+         its own 36dp abc_action_button_min_width_overflow_material and the 56dp
+         hamburger stays hardcoded in Widget.AppCompat.Toolbar.Button.Navigation.
+         The Toolbar measures its ActionMenuView with AT_MOST, so the menu view
+         is a plain LinearLayout (no cell formatting): children are laid out
+         sequentially by their own widths and the overflow button is the last
+         child. With the stock 48dp the profiles screen menu (five icon buttons
+         + the collapsed SearchView = 6 x 48 = 288dp, + 36dp overflow = 324dp)
+         exceeds the ~304dp the 360dp toolbar grants after the 56dp navigation
+         button, so the menu view clamps to the available width and the
+         rightmost child — the three-dot overflow button — ends up beyond the
+         bounds and is clipped away. 40dp shrinks the row to ~276dp: the menu
+         view wraps to its content again, the three dots return at the very
+         right edge and the icons read denser (40dp pitch instead of 48dp).
+         Theme-independent: all Theme.SagerNet.* variants (incl. LightBlack)
+         are unaffected. -->
     <dimen name="abc_action_button_min_width_material">40dp</dimen>
 </resources>
