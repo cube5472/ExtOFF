@@ -2,4 +2,17 @@
     <dimen name="qrcode_size">264dp</dimen>
     <dimen name="main_list_padding_bottom">88dp</dimen>
     <dimen name="bottom_sheet_padding">8dp</dimen>
+    <!-- NextClave: denser toolbar action icons. AppCompat sizes every menu
+         action button from this dimen (Widget.AppCompat.ActionButton sets
+         android:minWidth=abc_action_button_min_width_material; it is read by
+         ActionMenuItemView AND by the collapsed SearchView search button).
+         With the default 48dp the profiles screen menu (5 icons + search +
+         the 36dp three-dot overflow ≈ 324dp) exceeded the width the Toolbar
+         grants after the 56dp navigation button (~292dp on 360dp appbars);
+         the menu view is measured AT_MOST and clamps to that width, its
+         children are laid out sequentially, so the rightmost child — the
+         three-dot overflow button — ended up beyond the view bounds and was
+         clipped away. 40dp (~276dp menu) fits again with margin on 360dp
+         screens and reads denser, as requested. -->
+    <dimen name="abc_action_button_min_width_material">40dp</dimen>
 </resources>
