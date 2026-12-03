@@ -500,6 +500,9 @@
     <string name="action_flash_off">Turn off flash</string>
     <string name="hysteria_hop_interval">Port hopping interval (s)</string>
     <string name="connection_test_delete_unavailable">Clear unavailable</string>
+    <!-- NextClave: toolbar corpse-cleanup button -->
+    <string name="delete_dead_nodes">Delete dead nodes</string>
+    <string name="delete_dead_nodes_none">No dead nodes in this group</string>
     <string name="nat_stun_server_hint">STUN server</string>
     <string name="brook_udp_over_stream">UDP over stream</string>
     <string name="naive_no_post_quantum">Disable post-quantum key agreement</string>

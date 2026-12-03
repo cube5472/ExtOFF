@@ -13,6 +13,14 @@
         android:icon="@drawable/ic_baseline_speed_24"
         android:title="@string/connection_test_url_test"
         app:showAsAction="always" />
+    <!-- NextClave: one-tap mass cleanup of the dead nodes (the grayscale
+        \uD83D\uDE35 corpses) of the current group/subscription. The icon is
+        the very same bitmap the dead cards show, so it is attached
+        programmatically in ConfigurationFragment#onViewCreated. -->
+    <item
+        android:id="@+id/action_delete_dead_nodes"
+        android:title="@string/delete_dead_nodes"
+        app:showAsAction="always" />
     <item
         android:id="@+id/action_update_subscription"
         android:icon="@drawable/ic_baseline_update_24"

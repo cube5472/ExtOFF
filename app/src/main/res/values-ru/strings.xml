@@ -510,6 +510,9 @@
     <string name="action_flash_off">Выключить вспышку</string>
     <string name="hysteria_hop_interval">Интервал переключения между портами</string>
     <string name="connection_test_delete_unavailable">Удалить недоступные</string>
+    <!-- NextClave: кнопка массовой зачистки мёртвых узлов в тулбаре -->
+    <string name="delete_dead_nodes">Удалить мёртвые узлы</string>
+    <string name="delete_dead_nodes_none">Мёртвых узлов в этой группе нет</string>
     <string name="nat_stun_server_hint">STUN сервер</string>
     <string name="naive_no_post_quantum">Отключить постквантовое соглашение ключей</string>
     <string name="hysteria2_password">Пароль Hysteria2</string>

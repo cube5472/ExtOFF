@@ -140,6 +140,30 @@ class ConfigurationFragment @JvmOverloads constructor(
         }
     }
 
+    // NextClave: toolbar-sized grayscale 😵 for the mass dead-node cleanup
+    // button — the very same emoji glyph and the same saturation-0 filter as
+    // the per-card corpse marker (ConfigurationAdapter#getDeadNodeDrawable),
+    // rendered once into a bitmap at toolbar icon size.
+    private var deadNodeToolbarIcon: BitmapDrawable? = null
+
+    private fun getDeadNodeToolbarIcon(context: Context): BitmapDrawable {
+        deadNodeToolbarIcon?.let { return it }
+
+        val dm = context.resources.displayMetrics
+        val side = ceil(24f * dm.density).toInt().coerceAtLeast(1)
+        val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = side * 0.72f
+            colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+            textAlign = Paint.Align.CENTER
+        }
+        val fm = paint.fontMetrics
+        val baseline = side / 2f - (fm.ascent + fm.descent) / 2f
+        canvas.drawText("\uD83D\uDE35", side / 2f, baseline, paint)
+        return BitmapDrawable(context.resources, bitmap).also { deadNodeToolbarIcon = it }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -162,6 +186,12 @@ class ConfigurationFragment @JvmOverloads constructor(
             // opened from the toolbar antenna icon (action_open_connections
             // in add_profile_menu — a regular menu item, so it always shows).
             toolbar.title = ""
+            // NextClave: the dead-node cleanup button wears the very same
+            // grayscale 😵 the corpse cards show. That icon is a bitmap
+            // rendered from the emoji glyph (a static XML drawable can not
+            // embed an emoji), so it is attached here programmatically.
+            toolbar.menu.findItem(R.id.action_delete_dead_nodes)?.icon =
+                getDeadNodeToolbarIcon(requireContext())
         } else {
             toolbar.setTitle(titleRes)
             toolbar.setNavigationIcon(R.drawable.ic_navigation_close)
@@ -733,6 +763,75 @@ class ConfigurationFragment @JvmOverloads constructor(
             R.id.action_connection_url_test -> {
                 urlTest()
             }
+            R.id.action_delete_dead_nodes -> {
+                runOnDefaultDispatcher {
+                    val profiles = SagerDatabase.proxyDao.getByGroup(DataStore.currentGroupId())
+                    val toClear = mutableListOf<ProxyEntity>()
+                    // NextClave: status 3 is exactly the grayscale 😵 corpse
+                    // marker the cards show after a failed url test — the
+                    // button is a one-tap mass cleanup of those within the
+                    // currently selected group/subscription.
+                    for (profile in profiles) {
+                        if (profile.status == 3) {
+                            toClear.add(profile)
+                        }
+                    }
+                    if (toClear.isEmpty()) {
+                        onMainDispatcher {
+                            snackbar(R.string.delete_dead_nodes_none).show()
+                        }
+                        return@runOnDefaultDispatcher
+                    }
+                    onMainDispatcher {
+                        MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.confirm)
+                            .setMessage(
+                                getString(R.string.delete_multi_confirm_prompt) + "\n" +
+                                        toClear.mapIndexedNotNull { index, proxyEntity ->
+                                            if (index < 20) {
+                                                proxyEntity.displayName()
+                                            } else if (index == 20) {
+                                                "......"
+                                            } else {
+                                                null
+                                            }
+                                        }.joinToString("\n")
+                            )
+                            .setPositiveButton(android.R.string.ok) { _, _ ->
+                                for (profile in toClear) {
+                                    adapter.groupFragments[DataStore.selectedGroup]?.adapter?.apply {
+                                        val index = configurationIdList.indexOf(profile.id)
+                                        if (index >= 0) {
+                                            configurationIdList.removeAt(index)
+                                            configurationList.remove(profile.id)
+                                            notifyItemRemoved(index)
+                                        }
+                                    }
+                                }
+                                runOnDefaultDispatcher {
+                                    for (profile in toClear) {
+                                        ProfileManager.deleteProfile2(
+                                            profile.groupId, profile.id
+                                        )
+                                    }
+                                    // NextClave: deleteProfile2 does not fire
+                                    // onRemoved (cards are removed manually above),
+                                    // so the tab chips kept a stale node count
+                                    // until the fragment got recreated. Refresh
+                                    // them explicitly; reload instead when the
+                                    // current ungrouped group became empty.
+                                    val group = DataStore.currentGroup()
+                                    if (group.ungrouped && SagerDatabase.proxyDao.countByGroup(group.id) == 0L) {
+                                        adapter.reload()
+                                    } else {
+                                        adapter.refreshCounts()
+                                    }
+                                }
+                            }
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .show()
+                    }
+                }
+            }
             R.id.action_update_subscription -> {
                 runOnDefaultDispatcher {
                     val currentGroup = DataStore.currentGroup()
@@ -1021,8 +1120,19 @@ class ConfigurationFragment @JvmOverloads constructor(
             val index = groupList.indexOfFirst { it.id == group.id }
             if (index == -1) return
 
+            // NextClave fix(rename): replace the cached group copy BEFORE
+            // painting the chips. tabTitle()/refreshCounts() rebuild every
+            // chip text from groupList, so with the stale pre-rename copy
+            // left behind the old name kept winning over the freshly set
+            // one until the fragment got recreated (screen switch). Updating
+            // the list first makes the rename visible immediately, with the
+            // node count, exactly like the group management screen does.
+            groupList[index] = group
+
             tabLayout.post {
-                tabLayout.getTabAt(index)?.text = group.displayName()
+                if (index < groupList.size && groupList[index].id == group.id) {
+                    tabLayout.getTabAt(index)?.text = tabTitle(index)
+                }
             }
             refreshCounts()
         }
