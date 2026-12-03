@@ -37,8 +37,16 @@ import (
 // attempts is reported. The old single-shot HEAD with DisableKeepAlives
 // produced values inflated 3-5x compared to v2rayNG and other clients,
 // because it always included every handshake in the reported number.
-func UrlTest(instance *V2RayInstance, inbound string, link string, timeout int32) (int32, error) {
+//
+// NextClave (0.17.73): the upstream binding API gained the unifiedDelay
+// flag (upstream measures a cold single shot when it is false and a warm
+// second attempt when it is true). The flag is accepted for signature
+// compatibility only: this wrapper always reports the warm minimum, which
+// is exactly the "unified delay" semantics, so both flag values measure
+// the same way and no reading ever regresses to the cold single-shot.
+func UrlTest(instance *V2RayInstance, inbound string, link string, timeout int32, unifiedDelay bool) (int32, error) {
 	transport := &http.Transport{
+		ForceAttemptHTTP2:   true,
 		TLSHandshakeTimeout: time.Duration(timeout) * time.Millisecond,
 		DisableKeepAlives:   false,
 		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
