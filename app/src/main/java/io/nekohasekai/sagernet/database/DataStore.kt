@@ -21,13 +21,11 @@
 
 package io.nekohasekai.sagernet.database
 
-import android.content.Intent
 import android.os.Binder
 import android.os.Build
 import android.os.LocaleList
 import androidx.preference.PreferenceDataStore
 import io.nekohasekai.sagernet.*
-import io.nekohasekai.sagernet.SagerNet.Companion.application
 import io.nekohasekai.sagernet.bg.VpnService
 import io.nekohasekai.sagernet.database.preference.InMemoryDatabase
 import io.nekohasekai.sagernet.database.preference.OnPreferenceDataStoreChangeListener
@@ -46,7 +44,6 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     val profileCacheStore = RoomPreferenceDataStore(InMemoryDatabase.kvPairDao)
 
     fun init() {
-        configurationStore.registerChangeListener(this)
 
         // BuildConfig.VERSION_CODE is the version code of the armeabi-v7a APK
         val previousVersionCode = configurationStore.getInt(Key.APP_VERSION_CODE)
@@ -406,7 +403,6 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var serverRealityPublicKey by profileCacheStore.string(Key.SERVER_REALITY_PUBLIC_KEY)
     var serverRealityShortId by profileCacheStore.string(Key.SERVER_REALITY_SHORT_ID)
     var serverRealityMldsa65Verify by profileCacheStore.string(Key.SERVER_REALITY_MLDSA65_VERIFY)
-    var serverRealityFingerprint by profileCacheStore.string(Key.SERVER_REALITY_FINGERPRINT)
     var serverRealityDisableX25519Mlkem768 by profileCacheStore.boolean(Key.SERVER_REALITY_DISABLE_X25519MLKEM768)
     var serverGrpcServiceNameCompat by profileCacheStore.boolean(Key.SERVER_GRPC_SERVICE_NAME_COMPAT)
     var serverGrpcMultiMode by profileCacheStore.boolean(Key.SERVER_GRPC_MULTI_MODE)
@@ -597,14 +593,13 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var tunIPv6RouteAddress by configurationStore.string(ExperimentalFlags.tunIPv6RouteAddress.name)
     var discardIPv6BasedOnNetwork by configurationStore.boolean(ExperimentalFlags.discardIPv6BasedOnNetwork.name)
     var tunBlockedUIDsOrPackageNames by configurationStore.string(ExperimentalFlags.tunBlockedUIDsOrPackageNames.name)
-    var overrideUTLSFingerprintForTLS by configurationStore.string(ExperimentalFlags.overrideUTLSFingerprintForTLS.name)
-    var overrideUTLSFingerprintForREALITY by configurationStore.string(ExperimentalFlags.overrideUTLSFingerprintForREALITY.name)
     var lookupAsExchange by configurationStore.boolean(ExperimentalFlags.lookupAsExchange.name)
     var directDNSDomainList by configurationStore.string(ExperimentalFlags.directDNSDomainList.name)
     var remoteDNSDomainList by configurationStore.string(ExperimentalFlags.remoteDNSDomainList.name)
     var enableProfileBackup by configurationStore.boolean(ExperimentalFlags.enableProfileBackup.name)
     var setNavigationBarColor by configurationStore.boolean(ExperimentalFlags.setNavigationBarColor.name)
     var disableShadowsocksPluginConfigActivity by configurationStore.boolean(ExperimentalFlags.disableShadowsocksPluginConfigActivity.name)
+    var unifiedDelay by configurationStore.boolean(ExperimentalFlags.unifiedDelay.name)
 
     enum class ExperimentalFlags(val isBoolean: Boolean) {
         singuot(true),
@@ -624,14 +619,13 @@ object DataStore : OnPreferenceDataStoreChangeListener {
         tunIPv6RouteAddress(false),
         discardIPv6BasedOnNetwork(true),
         tunBlockedUIDsOrPackageNames(false),
-        overrideUTLSFingerprintForTLS(false),
-        overrideUTLSFingerprintForREALITY(false),
         lookupAsExchange(true),
         directDNSDomainList(false),
         remoteDNSDomainList(false),
         enableProfileBackup(true),
         setNavigationBarColor(true),
         disableShadowsocksPluginConfigActivity(true),
+        unifiedDelay(true),
     }
 
     fun configureExperimentalFlags(str: String) {
@@ -663,17 +657,6 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     override fun onPreferenceDataStoreChanged(store: PreferenceDataStore, key: String) {
         when (key) {
             Key.PROFILE_ID -> {}
-            Key.APP_THEME -> {
-                application.sendBroadcast(Intent(Action.THEME_CHANGED).setPackage(application.packageName))
-            }
-            Key.EXPERIMENTAL_FLAGS -> {
-                configureExperimentalFlags(experimentalFlags)
-            }
-            Key.DISABLE_TOGGLE_SHORTCUT -> {
-                runOnDefaultDispatcher {
-                    SagerNet.setDynamicShortcuts(app)
-                }
-            }
         }
     }
 }

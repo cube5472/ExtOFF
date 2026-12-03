@@ -458,7 +458,6 @@
     <string name="route_need_background_location">Правило маршрутизации `%s` требует доступа к вашему **Wi-Fi SSID**, но для этого требуется **разрешение на фоновое определение местоположения**</string>
     <string name="route_need_coarse_location">Правило маршрутизации `%s` требует доступа к вашему **Wi-Fi SSID**, но для этого требуется **грубое разрешение на определение местоположения**</string>
     <string name="tuic_zero_rtt_handshake">0-RTT квитирование</string>
-    <string name="reality_fingerprint">REALITY uTLS fingerprint (отпечаток uTLS)</string>
     <string name="wireguard_reserved">Reserved (зарезервированное поле)</string>
     <!-- NextClave (NC_AWG): параметры обфускации AmneziaWG -->
     <string name="wireguard_awg_params">Параметры AmneziaWG (Jc, Jmin, Jmax, S1–S4, H1–H4, I1–I5, … по одному \"Ключ = значение\" в строке)</string>

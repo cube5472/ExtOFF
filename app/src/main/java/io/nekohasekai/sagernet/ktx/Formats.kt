@@ -158,22 +158,22 @@ fun parseBackupLines(text: String): List<AbstractBean> {
 // NextClave: keep the imported uTLS fingerprint in sync with what the server
 // data (share link "fp=" / JSON "fingerprint" / Clash "client-fingerprint")
 // actually says. Share links usually carry the short Xray names ("chrome"),
-// while the editor dropdown uses the raw utls ClientHelloID names
-// ("hellochrome_auto"); map the common short names so the selected value is
-// visible in the UI. Unknown values are stored as-is — the core understands
+// while the editor dropdown (since the upstream 0.17.73 unified-fingerprint
+// change) uses the bare utls ClientHelloID names ("chrome_auto"); map the
+// common short names so the selected value is visible in the UI. "random" is
+// dropped entirely — the REALITY random fingerprint was removed upstream
+// (core eef8487ac). Unknown values are stored as-is — the core understands
 // every valid uTLS identifier, they are just not in the dropdown.
 fun normalizeUtlsFingerprint(value: String): String = when (value.lowercase()) {
-    "chrome" -> "hellochrome_auto"
-    "firefox" -> "hellofirefox_auto"
-    "safari" -> "hellosafari_auto"
-    "ios" -> "helloios_auto"
-    "android" -> "helloandroid_11_okhttp"
-    "edge" -> "helloedge_auto"
-    "360" -> "hello360_auto"
-    "qq" -> "helloqq_auto"
-    "randomized" -> "hellorandomized"
-    "randomizedalpn" -> "hellorandomizedalpn"
-    "randomizednoalpn" -> "hellorandomizednoalpn"
+    "chrome" -> "chrome_auto"
+    "firefox" -> "firefox_auto"
+    "safari" -> "safari_auto"
+    "ios" -> "ios_auto"
+    "android" -> "android_11_okhttp"
+    "edge" -> "edge_auto"
+    "360" -> "360_auto"
+    "qq" -> "qq_auto"
+    "random" -> ""
     else -> value
 }
 

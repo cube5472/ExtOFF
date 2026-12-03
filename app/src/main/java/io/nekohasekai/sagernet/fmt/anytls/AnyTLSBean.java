@@ -51,7 +51,6 @@ public class AnyTLSBean extends AbstractBean {
     public String echQueryName;
     public String realityPublicKey;
     public String realityShortId;
-    public String realityFingerprint;
     public Boolean realityDisableX25519Mlkem768;
     public String mtlsCertificate;
     public String mtlsCertificatePrivateKey;
@@ -83,7 +82,6 @@ public class AnyTLSBean extends AbstractBean {
         if (echQueryName == null) echQueryName = "";
         if (realityPublicKey == null) realityPublicKey = "";
         if (realityShortId == null) realityShortId = "";
-        if (realityFingerprint == null) realityFingerprint = "";
         if (realityDisableX25519Mlkem768 == null) realityDisableX25519Mlkem768 = false;
         if (mtlsCertificate == null) mtlsCertificate = "";
         if (mtlsCertificatePrivateKey == null) mtlsCertificatePrivateKey = "";
@@ -111,7 +109,6 @@ public class AnyTLSBean extends AbstractBean {
         output.writeString(echConfigList);
         output.writeString(realityPublicKey);
         output.writeString(realityShortId);
-        output.writeString(realityFingerprint);
         output.writeBoolean(realityDisableX25519Mlkem768);
         output.writeString(mtlsCertificate);
         output.writeString(mtlsCertificatePrivateKey);
@@ -145,7 +142,11 @@ public class AnyTLSBean extends AbstractBean {
             pinnedPeerCertificateSha256 = input.readString();
         }
         allowInsecure = input.readBoolean();
-        utlsFingerprint = input.readString();
+        if (version <= 8) {
+            utlsFingerprint = input.readString().replace("hello", "");
+        } else {
+            utlsFingerprint = input.readString();
+        }
         echConfigList = input.readString();
         if (version <= 4 && !echConfigList.isEmpty()) {
             echEnabled = true;
@@ -155,7 +156,21 @@ public class AnyTLSBean extends AbstractBean {
         }
         realityPublicKey = input.readString();
         realityShortId = input.readString();
-        realityFingerprint = input.readString();
+        if (version <= 8) {
+            String fingerprint = input.readString().replace("hello", "");
+            if (security.equals("reality")) {
+                if (fingerprint.equals("chrome") || fingerprint.equals("firefox") ||
+                        fingerprint.equals("safari") || fingerprint.equals("ios") ||
+                        fingerprint.equals("edge") || fingerprint.equals("360") ||
+                        fingerprint.equals("qq") || fingerprint.equals("android")) {
+                    fingerprint += "_auto";
+                }
+                if (fingerprint.equals("random")) {
+                    fingerprint = "";
+                }
+                utlsFingerprint = fingerprint;
+            }
+        }
         if (version >= 1) {
             realityDisableX25519Mlkem768 = input.readBoolean();
         }
@@ -211,7 +226,6 @@ public class AnyTLSBean extends AbstractBean {
         bean.utlsFingerprint = utlsFingerprint;
         bean.echEnabled = echEnabled;
         bean.echConfigList = echConfigList;
-        bean.realityFingerprint = realityFingerprint;
         bean.realityDisableX25519Mlkem768 = realityDisableX25519Mlkem768;
         bean.disableReuse = disableReuse;
         bean.echQueryName = echQueryName;

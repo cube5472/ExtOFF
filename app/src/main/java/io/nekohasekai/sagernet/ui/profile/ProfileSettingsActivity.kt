@@ -68,6 +68,7 @@ import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import io.nekohasekai.sagernet.ui.ProfileSelectActivity
 import io.nekohasekai.sagernet.ui.ThemedActivity
 import io.nekohasekai.sagernet.widget.ReselectableSimpleMenuPreference
+import io.nekohasekai.sagernet.widget.SimpleMenuPreference
 import java.io.ByteArrayOutputStream
 import kotlin.properties.Delegates
 
@@ -779,6 +780,19 @@ abstract class ProfileSettingsActivity<T : AbstractBean>(
                 preference.context.getString(androidx.preference.R.string.not_set)
             } else {
                 "\u2022".repeat(text.length)
+            }
+        }
+
+    }
+
+    object UTLSFingerprintSummaryProvider : Preference.SummaryProvider<SimpleMenuPreference> {
+
+        override fun provideSummary(preference: SimpleMenuPreference): CharSequence? {
+            val text = preference.value
+            return if (text.isNullOrEmpty()) {
+                preference.context.getString(R.string.disable)
+            } else {
+                text
             }
         }
 

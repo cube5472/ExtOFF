@@ -28,7 +28,6 @@ import io.nekohasekai.sagernet.bg.BaseService
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.SagerDatabase
-import io.nekohasekai.sagernet.fmt.TAG_SOCKS
 import io.nekohasekai.sagernet.fmt.resolveBalancerMembers
 import io.nekohasekai.sagernet.fmt.internal.BalancerBean
 import io.nekohasekai.sagernet.ktx.Logs
@@ -375,11 +374,15 @@ class ProxyInstance(profile: ProxyEntity, val service: BaseService.Interface) : 
         return try {
             val first = sample()
             // Push a real test connection through the running balancer —
-            // same call as BaseService.urlTest(); the core routes it
-            // through exactly one member (random/leastPing/...).
+            // same call as BaseService.urlTest() (upstream 0.17.73 form:
+            // no inbound tag + the unifiedDelay flag); the core routes it
+            // through exactly one member (random/leastPing/...). The
+            // NextClave binding wrapper always reports the warm minimum
+            // of its two attempts, so the flag does not change readings.
             val elapsed = try {
                 Libexclavecore.urlTest(
-                    v2rayPoint, TAG_SOCKS, DataStore.connectionTestURL, 5000
+                    v2rayPoint, "", DataStore.connectionTestURL, 5000,
+                    DataStore.unifiedDelay
                 )
             } catch (e: Exception) {
                 Logs.w(e)

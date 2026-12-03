@@ -251,8 +251,10 @@ fun parseV2Ray(link: String): StandardV2RayBean {
                 bean.sni = it
             }
             // NextClave: Reality handshake fingerprint from the server link.
+            // Upstream 0.17.73 unified the REALITY fingerprint into
+            // utlsFingerprint (realityFingerprint removed).
             url.queryParameter("fp")?.takeIf { it.isNotEmpty() && !it.equals("none", true) }?.let {
-                bean.realityFingerprint = it
+                bean.utlsFingerprint = normalizeUtlsFingerprint(it)
             }
             url.queryParameter("pbk")?.let {
                 bean.realityPublicKey = it
@@ -625,7 +627,7 @@ private fun parseV2RayN(json: JsonObject): VMessBean {
     when (bean.type) {
         "tcp" -> {
             bean.host = host?.split(",")?.joinToString("\n") // "http(tcp)->host中间逗号(,)隔开"
-            bean.path = path?.split(",")?.joinToString("\n") // See https://github.com/ExclaveNetwork/Exclave/issues/357
+            bean.path = path?.split(",")?.joinToString("\n")
             type?.let {
                 if (it != "http" && it != "none") error("unsupported headerType")
                 bean.headerType = it
@@ -838,10 +840,9 @@ fun StandardV2RayBean.toUri(): String? {
                 if (host.isNotEmpty()) {
                     builder.addQueryParameter("host", host.listByLineOrComma().joinToString(","))
                 }
-                // See https://github.com/ExclaveNetwork/Exclave/issues/357
-                /*if (path.isNotEmpty()) {
+                if (path.isNotEmpty()) {
                     builder.addQueryParameter("path", path.listByLineOrComma().joinToString(","))
-                }*/
+                }
             }
         }
         "kcp" -> {

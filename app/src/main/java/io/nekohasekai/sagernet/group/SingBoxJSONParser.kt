@@ -249,10 +249,11 @@ fun parseSingBoxOutbound(outbound: JsonObject): List<AbstractBean> {
                                                 v2rayBean.realityShortId = it
                                             }
                                             // NextClave: for REALITY the config builder emits the
-                                            // fingerprint from realityFingerprint, so keep it in sync
-                                            // with tls.utls.fingerprint from the server data.
-                                            utlsFp?.takeIf { v2rayBean.realityFingerprint.isEmpty() }?.also {
-                                                v2rayBean.realityFingerprint = it
+                                            // fingerprint from utlsFingerprint (upstream 0.17.73
+                                            // unified-fingerprint change), so keep it in sync with
+                                            // tls.utls.fingerprint from the server data.
+                                            utlsFp?.takeIf { v2rayBean.utlsFingerprint.isEmpty() }?.also {
+                                                v2rayBean.utlsFingerprint = normalizeUtlsFingerprint(it)
                                             }
                                         }
                                     }

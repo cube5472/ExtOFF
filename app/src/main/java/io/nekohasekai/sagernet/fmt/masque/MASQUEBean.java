@@ -130,7 +130,11 @@ public class MASQUEBean extends AbstractBean {
         pinnedPeerCertificatePublicKeySha256 = input.readString();
         pinnedPeerCertificateSha256 = input.readString();
         allowInsecure = input.readBoolean();
-        utlsFingerprint = input.readString();
+        if (version <= 2) {
+            utlsFingerprint = input.readString().replace("hello", "");
+        } else {
+            utlsFingerprint = input.readString();
+        }
         echConfigList = input.readString();
         mtlsCertificate = input.readString();
         mtlsCertificatePrivateKey = input.readString();

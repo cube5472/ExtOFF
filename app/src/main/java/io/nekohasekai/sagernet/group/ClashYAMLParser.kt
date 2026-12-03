@@ -409,8 +409,10 @@ fun parseClashProxy(proxy: Map<String, Any?>): List<AbstractBean> {
                 bean.realityPublicKey = it.getString("public-key")?.ifEmpty { return listOf() }
                 bean.realityShortId = it.getString("short-id")
                 // NextClave: Reality handshake fingerprint from the server data.
+                // Upstream 0.17.73 unified the REALITY fingerprint into
+                // utlsFingerprint (realityFingerprint removed).
                 proxy.getString("client-fingerprint")?.takeIf { it.isNotEmpty() }?.also {
-                    bean.realityFingerprint = it
+                    bean.utlsFingerprint = normalizeUtlsFingerprint(it)
                 }
             }
 
