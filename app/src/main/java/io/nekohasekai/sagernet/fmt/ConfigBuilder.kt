@@ -656,6 +656,39 @@ fun buildV2RayConfig(
         var rootBalancer: RoutingObject.RuleObject? = null
         var rootObserver: MultiObservatoryObject.MultiObservatoryItem? = null
 
+        // NextClave v35: balancer members that dial through another node.
+        // A member with a per-profile "via" entry hop (chainVia, set in the
+        // profile editor; the profile list shows it as "Type → ViaName") used
+        // to be built as a bare global outbound — the balancer then connected
+        // to it DIRECTLY and the via was silently ignored (the member was
+        // "not accounted" by the balancer). The rebuild paths below wrap every
+        // such member into a sub-chain [member + via ...] (plus the group's
+        // landing/front hops when those are enabled), so the balancer selector
+        // and the observatory probe the member THROUGH its via — the same dial
+        // path the member uses when started on its own. The plain global
+        // outbound of the member stays in the config for stats (workingMemberId
+        // sums every tag of the member) but no longer participates in the
+        // selector. Hop order mirrors resolveChain(): the via chain is
+        // appended in reverse listed order, so its first listed profile is the
+        // outermost first hop, exactly like when the member dials through the
+        // via outside of a balancer.
+        fun ncViaEntryHops(member: ProxyEntity): List<ProxyEntity>? {
+            if (member.type == ProxyEntity.TYPE_BALANCER || member.type == ProxyEntity.TYPE_CHAIN) return null
+            val viaId = member.chainVia
+            if (viaId <= 0L || viaId == member.id) return null
+            val viaEntity = SagerDatabase.proxyDao.getById(viaId)
+                ?: error("chain via profile not found (id=$viaId)")
+            when (viaEntity.type) {
+                ProxyEntity.TYPE_BALANCER -> error("balancer can not be the via profile")
+                ProxyEntity.TYPE_CONFIG -> if (viaEntity.configBean!!.type == "v2ray")
+                    error("custom config can not be the via profile")
+            }
+            return when (viaEntity.type) {
+                ProxyEntity.TYPE_CHAIN -> viaEntity.resolveChainRecursively().asReversed()
+                else -> listOf(viaEntity)
+            }
+        }
+
         fun buildChain(
             tagOutbound: String,
             profileList: List<ProxyEntity>,
@@ -2379,6 +2412,10 @@ fun buildV2RayConfig(
                 // is [landing] + member + [front] — the old code rebuilt the
                 // front chains from the raw member list and silently dropped
                 // the landing hop in that case.
+                // NextClave v35: members rebuilt by the per-group front/landing
+                // pass (which now also integrates per-profile via hops); the
+                // via fallback after the pass skips them.
+                val handled = HashSet<Long>()
                 if (balancerBean.type == BalancerBean.TYPE_GROUP &&
                     (balancerBean.useLandingProxy == true || balancerBean.useFrontProxy == true)
                 ) {
@@ -2397,7 +2434,6 @@ fun buildV2RayConfig(
                                 )
                     }
                     if (hasChains) {
-                        val handled = HashSet<Long>()
                         chainOutbounds.clear()
 
                         for ((groupId, members) in membersByGroup) {
@@ -2444,20 +2480,22 @@ fun buildV2RayConfig(
 
                             for (mainProxy in members) {
                                 handled.add(mainProxy.id)
-                                if (landingProxyList == null && frontProxyList == null) {
-                                    // this group has no front/landing proxy of
-                                    // its own — keep the plain outbound built
-                                    // in the main loop
+                                val ncViaHops = ncViaEntryHops(mainProxy)
+                                if (landingProxyList == null && frontProxyList == null && ncViaHops == null) {
+                                    // this group has no front/landing proxy and
+                                    // the member dials directly — keep the plain
+                                    // outbound built in the main loop
                                     outbounds.findLast { it.tag == "$TAG_AGENT-global-${mainProxy.id}" }?.let {
                                         chainOutbounds.add(it)
                                     }
                                     continue
                                 }
 
-                                // Build chain: [landing] + member + [front]
+                                // Build chain: [landing] + member + [via] + [front]
                                 val chainList = mutableListOf<ProxyEntity>()
                                 landingProxyList?.let { chainList.addAll(it) }
                                 chainList.add(mainProxy)
+                                ncViaHops?.let { chainList.addAll(it) }
                                 frontProxyList?.let { chainList.addAll(it) }
 
                                 val chainTag = buildChain(
@@ -2485,6 +2523,48 @@ fun buildV2RayConfig(
                                 }
                             }
                         }
+                    }
+                }
+
+                // NextClave v35: via members that the per-group front/landing
+                // pass above did not rebuild — TYPE_LIST balancers, TYPE_GROUP
+                // balancers without front/landing switches (or with no group
+                // carrying front/landing proxies at all), and members of groups
+                // that vanished in between. The per-group pass marks everything
+                // it touched in `handled`, so everything reaching this loop
+                // still dials directly with its via silently ignored. Rebuild
+                // each of them as a [member + via] sub-chain and swap the plain
+                // global entry in chainOutbounds for the sub-chain exit: the
+                // selector and the observatory now probe the member through its
+                // via. (When front/landing rebuilds ran, the plain entry was
+                // re-added by the slipped-through loop above — the swap covers
+                // that case too.)
+                // The sub-chain reuses the "...-chain-<memberId>" tag format on
+                // purpose: ProxyInstance.onUpdateObservatoryStatus /
+                // sendInitStatuses parse observatory tags by "global-" /
+                // "chain-" markers to attribute status and latency to the
+                // member profile, and a dedicated marker would drop every
+                // status update for via members. Safe against collisions: this
+                // loop only touches members the per-group pass never rebuilt,
+                // so no "...-chain-<memberId>" tag exists for them yet.
+                for (mainProxy in profileList) {
+                    if (mainProxy.id in handled) continue
+                    val ncViaHops = ncViaEntryHops(mainProxy) ?: continue
+                    val ncChainList = mutableListOf<ProxyEntity>()
+                    ncChainList.add(mainProxy)
+                    ncChainList.addAll(ncViaHops)
+                    val ncChainTag = buildChain(
+                        "$tagOutbound-chain-${mainProxy.id}",
+                        ncChainList,
+                        false, // not a balancer
+                        { null }
+                    )
+                    val ncChainExit = outbounds.findLast { it.tag == ncChainTag } ?: continue
+                    val ncIdx = chainOutbounds.indexOfFirst { it.tag == "$TAG_AGENT-global-${mainProxy.id}" }
+                    if (ncIdx >= 0) {
+                        chainOutbounds[ncIdx] = ncChainExit
+                    } else {
+                        chainOutbounds.add(ncChainExit)
                     }
                 }
 
