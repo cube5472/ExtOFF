@@ -415,7 +415,20 @@ class BalancerSettingsActivity : ProfileSettingsActivity<BalancerBean>(R.layout.
         fun bind(proxyEntity: ProxyEntity) {
 
             profileName.text = proxyEntity.displayName()
-            profileType.text = proxyEntity.displayType()
+            // NextClave v36: mark profiles that dial through an entry profile
+            // ("via") — same as the main profile list does. Without this a
+            // via member and its direct twin look identical in this node
+            // list, so there is no way to tell which entry is which.
+            var typeText = proxyEntity.displayType()
+            if (proxyEntity.chainVia > 0L) {
+                val viaName = try {
+                    ProfileManager.getProfile(proxyEntity.chainVia)?.displayName()
+                } catch (e: Exception) {
+                    null
+                }
+                typeText += " → " + (viaName ?: "?")
+            }
+            profileType.text = typeText
 
             var rx = proxyEntity.rx
             var tx = proxyEntity.tx
