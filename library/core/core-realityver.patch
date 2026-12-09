@@ -1,6 +1,6 @@
 --- a/transport/internet/reality/uclient.go
 +++ b/transport/internet/reality/uclient.go
-@@ -28,6 +28,16 @@
+@@ -30,6 +30,16 @@
  	"github.com/exclavenetwork/exclave-core/v5/common/net"
  )
  
@@ -17,7 +17,7 @@
  type UConn struct {
  	*utls.UConn
  	serverName          string
-@@ -148,9 +158,9 @@
+@@ -191,9 +201,9 @@
  	hello := uConn.HandshakeState.Hello
  	hello.SessionId = make([]byte, 32)
  	copy(hello.Raw[39:], hello.SessionId) // the fixed location of `Session ID`
@@ -32,12 +32,12 @@
  	copy(hello.SessionId[8:], config.ShortId)
 --- a/transport/internet/reality/client.go
 +++ b/transport/internet/reality/client.go
-@@ -52,7 +52,7 @@
+@@ -53,7 +53,7 @@
  		RealityClientConfig: reality.RealityClientConfig{
  			PublicKey:     config.PublicKey,
  			ShortId:       [8]byte(config.ShortId),
 -			ClientVersion: [3]byte{25, 5, 16},
 +			ClientVersion: realityClientVersion, // keep in sync with the current Xray release
- 		},
- 		VerifyConnection: func(state reality.ConnectionState) error {
- 			if publicKey, ok := state.PeerCertificates[0].PublicKey.(ed25519.PublicKey); ok {
+ 			DisableMLKEM:  config.DisableX25519Mlkem768,
+ 			// always send X25519 as non-post-quantum key share
+ 			DisableDemote256ECC: true,

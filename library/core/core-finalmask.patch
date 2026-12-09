@@ -1,6 +1,5 @@
-diff -ruN a/infra/conf/cfgcommon/socketcfg/socket.go b/infra/conf/cfgcommon/socketcfg/socket.go
---- a/infra/conf/cfgcommon/socketcfg/socket.go	2026-11-06 01:35:01.204803949 +0000
-+++ b/infra/conf/cfgcommon/socketcfg/socket.go	2026-11-06 01:35:01.250804000 +0000
+--- a/infra/conf/cfgcommon/socketcfg/socket.go
++++ b/infra/conf/cfgcommon/socketcfg/socket.go
 @@ -1,6 +1,7 @@
  package socketcfg
  
@@ -84,9 +83,8 @@ diff -ruN a/infra/conf/cfgcommon/socketcfg/socket.go b/infra/conf/cfgcommon/sock
 +	}
 +	return out
 +}
-diff -ruN a/transport/internet/config.pb.go b/transport/internet/config.pb.go
---- a/transport/internet/config.pb.go	2026-11-06 01:35:01.204803949 +0000
-+++ b/transport/internet/config.pb.go	2026-11-06 01:35:01.250804000 +0000
+--- a/transport/internet/config.pb.go
++++ b/transport/internet/config.pb.go
 @@ -522,6 +522,12 @@
  	// instance cache and would be lost by a Marshal/Unmarshal round trip.
  	Disorder      bool  `protobuf:"varint,3,opt,name=disorder,json=disorder,proto3" json:"disorder,omitempty"`
@@ -121,9 +119,8 @@ diff -ruN a/transport/internet/config.pb.go b/transport/internet/config.pb.go
  var File_transport_internet_config_proto protoreflect.FileDescriptor
  
  const file_transport_internet_config_proto_rawDesc = "" +
-diff -ruN a/transport/internet/dialer.go b/transport/internet/dialer.go
---- a/transport/internet/dialer.go	2026-11-06 01:35:01.204803949 +0000
-+++ b/transport/internet/dialer.go	2026-11-06 01:35:01.250804000 +0000
+--- a/transport/internet/dialer.go
++++ b/transport/internet/dialer.go
 @@ -99,7 +99,7 @@
  		if err != nil {
  			return nil, err
@@ -160,11 +157,10 @@ diff -ruN a/transport/internet/dialer.go b/transport/internet/dialer.go
  		)
  		if connectionPool != nil {
  			return newTrackedConn(tlsfragmentConn, connectionPool), nil
-diff -ruN a/transport/internet/tlsfragment/tlsfragment.go b/transport/internet/tlsfragment/tlsfragment.go
---- a/transport/internet/tlsfragment/tlsfragment.go	2026-11-06 01:35:01.204803949 +0000
-+++ b/transport/internet/tlsfragment/tlsfragment.go	2026-11-06 01:36:33.098922364 +0000
-@@ -12,7 +12,7 @@
- 	"golang.org/x/net/publicsuffix"
+--- a/transport/internet/tlsfragment/tlsfragment.go
++++ b/transport/internet/tlsfragment/tlsfragment.go
+@@ -19,7 +19,7 @@
+ 	_ syscall.Conn = (*tcpConn)(nil)
  )
  
 -func NewTLSFragmentConn(ctx context.Context, conn net.Conn, splitRecord, splitPacket, disorder bool, ttl int) net.Conn {
@@ -172,69 +168,107 @@ diff -ruN a/transport/internet/tlsfragment/tlsfragment.go b/transport/internet/t
  	if ttl <= 0 {
  		ttl = 1
  	}
-@@ -23,6 +23,8 @@
+@@ -30,6 +30,8 @@
  		splitPacket: splitPacket,
  		disorder:    disorder,
  		ttl:         ttl,
 +		lengths:     lengths,
 +		delays:      delays,
  	}
- 	if tcpConn, ok := conn.(*net.TCPConn); ok {
- 		fragmentConn.tcpConn = tcpConn
-@@ -38,6 +40,8 @@
- 	splitRecord        bool
- 	disorder           bool
- 	ttl                int
-+	lengths            []int32
-+	delays             []int32
- 	firstPacketWritten bool
- }
- 
-@@ -46,6 +50,17 @@
- 		return c.Conn.Write(b)
+ 	if iface, ok := conn.(setNoDelay); ok {
+ 		fragmentConn.setNoDelay = iface.SetNoDelay
+@@ -63,6 +65,8 @@
+ 	splitRecord             bool
+ 	disorder                bool
+ 	ttl                     int
++	lengths                 []int32
++	delays                  []int32
+ 	firstClientHelloWritten bool
+ 	dummyCCSWritten         bool
+ 	handshakeFinished       bool
+@@ -74,6 +78,18 @@
  	}
- 	c.firstPacketWritten = true
-+
-+	// NextClave: byte-length mode (the Xray finalmask TCP "fragment" mask,
-+	// fm=): split the whole ClientHello into fragments of the configured
-+	// sizes instead of one random split per SNI DNS label. Takes precedence
-+	// over the SNI-label mode whenever length specs are present; the write
-+	// must be exactly one TLS record, otherwise fall through.
-+	if len(c.lengths) >= 2 && len(b) > recordLayerHeaderLen && b[0] == contentType &&
-+		int(binary.BigEndian.Uint16(b[3:recordLayerHeaderLen])) == len(b)-recordLayerHeaderLen {
-+		return c.writeByLengths(b)
-+	}
-+
- 	serverName := indexTLSServerName(b)
- 	if serverName == nil {
- 		return c.Conn.Write(b)
-@@ -283,3 +298,133 @@
- 	}
- 	return nil
- }
-+
-+// writeByLengths fragments the first TLS record (the ClientHello) into
-+// fragments sized from the flattened Int32Range pairs in lengths (bytes),
-+// paced by delays (milliseconds); the last entry of each list keeps applying
-+// to all subsequent fragments, mirroring the Xray finalmask "fragment" mask.
-+// Every fragment is re-encapsulated as its own TLS record (the fm "tlshello"
-+// behaviour) and written as a separate TCP segment; non-final writes are
-+// paced by the inter-fragment delay only - no per-fragment ACK wait
-+// (hotfix-13, Xray fm semantics).
-+func (c *tlsFragmentConn) writeByLengths(b []byte) (int, error) {
-+	if c.tcpConn != nil {
-+		c.tcpConn.SetNoDelay(true)
-+	}
-+	payload := b[recordLayerHeaderLen:]
-+	pos := 0
-+	for fragIdx := 0; pos < len(payload); fragIdx++ {
-+		if fragIdx == 256 {
-+			// hard cap: flush the remainder as one final fragment instead of
-+			// looping forever on a degenerate (e.g. 1-1) length spec
-+			if err := c.writeLengthFragment(b, payload[pos:], fragIdx, true); err != nil {
+ 	var prefixLen int
+ 	if !c.firstClientHelloWritten {
++		// NextClave: byte-length mode (the Xray finalmask TCP "fragment" mask,
++		// fm=): fragment the whole ClientHello record into pieces of the
++		// configured sizes instead of one random split per SNI DNS label.
++		// Takes precedence over the SNI-label mode whenever length specs are
++		// present and the payload begins with a complete ClientHello record.
++		if c.writeByLengthsApplies(b, 0) {
++			c.firstClientHelloWritten = true
++			if err := c.writeByLengths(b, 0); err != nil {
 +				return 0, err
 +			}
 +			return len(b), nil
++		}
+ 		serverName := indexTLSServerName(b)
+ 		if serverName == nil {
+ 			c.handshakeFinished = true
+@@ -94,6 +110,16 @@
+ 		prefixLen = dummyCCSRecordLen
+ 	}
+ 	c.handshakeFinished = true
++	// NextClave: byte-length mode for the second ClientHello (TLS 1.3
++	// middlebox-compat double ClientHello after the dummy ChangeCipherSpec):
++	// fragment it the same way as the first one, then finish the handshake
++	// state machine.
++	if c.writeByLengthsApplies(b, prefixLen) {
++		if err := c.writeByLengths(b, prefixLen); err != nil {
++			return 0, err
++		}
++		return len(b), nil
++	}
+ 	serverName := indexTLSServerName(b[prefixLen:])
+ 	if serverName == nil {
+ 		return c.Conn.Write(b)
+@@ -376,3 +402,165 @@
+ 	}
+ 	return payload[3] == 0x00 && payload[4] == 0x01 && payload[5] == 0x01
+ }
++
++// writeByLengthsApplies reports whether the byte-length mode should handle
++// this write: at least one from/to length pair is configured and the payload
++// (after a possible dummy CCS prefix) begins with a complete TLS record
++// carrying a ClientHello handshake message.
++func (c *tlsFragmentConn) writeByLengthsApplies(b []byte, prefixLen int) bool {
++	if len(c.lengths) < 2 || len(b) <= prefixLen+recordLayerHeaderLen {
++		return false
++	}
++	payload := b[prefixLen:]
++	if payload[0] != contentType || payload[recordLayerHeaderLen] != handshakeType {
++		return false
++	}
++	recordLen := recordLayerHeaderLen + int(binary.BigEndian.Uint16(payload[3:recordLayerHeaderLen]))
++	return len(payload) >= recordLen
++}
++
++// writeByLengths fragments the ClientHello record into fragments sized from
++// the flattened Int32Range pairs in lengths (bytes), paced by delays
++// (milliseconds); the last entry of each list keeps applying to all
++// subsequent fragments, mirroring the Xray finalmask "fragment" mask. Every
++// fragment is re-encapsulated as its own TLS record (the fm "tlshello"
++// behaviour) and written as a separate TCP segment; non-final writes are
++// paced by the inter-fragment delay only - no per-fragment ACK wait
++// (hotfix-13, Xray fm semantics).
++func (c *tlsFragmentConn) writeByLengths(b []byte, prefixLen int) error {
++	if c.setNoDelay != nil {
++		c.setNoDelay(true)
++	}
++	payload := b[prefixLen:]
++	recordLen := recordLayerHeaderLen + int(binary.BigEndian.Uint16(payload[3:recordLayerHeaderLen]))
++	record := payload[:recordLen]
++	trailing := payload[recordLen:]
++	body := record[recordLayerHeaderLen:]
++	pos := 0
++	for fragIdx := 0; pos < len(body); fragIdx++ {
++		if fragIdx == 256 {
++			// hard cap: flush the remainder as one final fragment instead of
++			// looping forever on a degenerate (e.g. 1-1) length spec
++			if err := c.writeLengthFragment(record, body[pos:], fragIdx, true, b[:prefixLen], trailing); err != nil {
++				return err
++			}
++			break
 +		}
 +		from, to := rangeAt(c.lengths, fragIdx)
 +		size := int(from)
@@ -244,30 +278,42 @@ diff -ruN a/transport/internet/tlsfragment/tlsfragment.go b/transport/internet/t
 +		if span := int(to) - int(from); span > 0 {
 +			size += rand.Intn(span + 1)
 +		}
-+		remaining := len(payload) - pos
++		remaining := len(body) - pos
 +		if size > remaining {
 +			size = remaining
 +		}
-+		if err := c.writeLengthFragment(b, payload[pos:pos+size], fragIdx, size == remaining); err != nil {
-+			return 0, err
++		if err := c.writeLengthFragment(record, body[pos:pos+size], fragIdx, size == remaining, b[:prefixLen], trailing); err != nil {
++			return err
 +		}
 +		pos += size
 +	}
-+	return len(b), nil
++	if c.setNoDelay != nil {
++		c.setNoDelay(false)
++	}
++	return nil
 +}
 +
 +// writeLengthFragment sends one fragment as its own TLS record (the first
 +// three header bytes of the original record plus a per-fragment length, like
-+// the splitRecord path). With disorder enabled the very first fragment is
-+// sent with a tiny TTL instead, so it dies before reaching DPI and is
-+// retransmitted by the kernel with the restored TTL (see the SNI-label
-+// disorder mode). Writes are paced by the inter-fragment delay; there is
-+// no per-fragment ACK wait (hotfix-13).
-+func (c *tlsFragmentConn) writeLengthFragment(b []byte, frag []byte, fragIdx int, isLast bool) error {
++// the splitRecord path). A dummy ChangeCipherSpec prefix (TLS 1.3
++// middlebox-compat double ClientHello) is prepended to the first fragment and
++// any data trailing the record is appended to the final fragment, mirroring
++// the upstream writeClientHello handling. With disorder enabled the very
++// first fragment is sent with a tiny TTL instead, so it dies before reaching
++// DPI and is retransmitted by the kernel with the restored TTL (see the
++// SNI-label disorder mode). Writes are paced by the inter-fragment delay;
++// there is no per-fragment ACK wait (hotfix-13).
++func (c *tlsFragmentConn) writeLengthFragment(record []byte, frag []byte, fragIdx int, isLast bool, prefix, trailing []byte) error {
 +	var buffer bytes.Buffer
-+	buffer.Write(b[:3])
++	if fragIdx == 0 && len(prefix) > 0 {
++		buffer.Write(prefix)
++	}
++	buffer.Write(record[:3])
 +	binary.Write(&buffer, binary.BigEndian, uint16(len(frag)))
 +	buffer.Write(frag)
++	if isLast && len(trailing) > 0 {
++		buffer.Write(trailing)
++	}
 +
 +	fromMs, toMs := rangeAt(c.delays, fragIdx)
 +	pauseMs := int(fromMs)

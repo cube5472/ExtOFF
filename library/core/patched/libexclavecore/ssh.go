@@ -15,14 +15,6 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-// NextClave: ported verbatim from upstream libexclavecore v0.0.0-20261208170802
-// (upstream 0.17.80, "[Breaking change] Refine SSH host key verification").
-// The app's subscription parsers (ClashYAMLParser / SingBoxJSONParser /
-// V2RayJSONParser) now call parseSSHAuthorizedKey(s) to normalize SSH
-// host keys, so the patched binding copy (based on the 20261201 pristine)
-// must expose the same gomobile API. Self-contained: needs only
-// golang.org/x/crypto/ssh (already an indirect requirement) + stdlib.
-
 package libexclavecore
 
 import (

@@ -1,8 +1,6 @@
-diff --git a/common/serial/typed_message.go b/common/serial/typed_message.go
-index f103322..c3055e9 100644
 --- a/common/serial/typed_message.go
 +++ b/common/serial/typed_message.go
-@@ -4,6 +4,7 @@ import (
+@@ -4,6 +4,7 @@
  	"errors"
  	"reflect"
  	"strings"
@@ -10,7 +8,7 @@ index f103322..c3055e9 100644
  
  	"github.com/golang/protobuf/proto"
  	"google.golang.org/protobuf/types/known/anypb"
-@@ -11,16 +12,25 @@ import (
+@@ -11,16 +12,25 @@
  
  const V2RayTypeURLHeader = "types.v2fly.org/"
  
@@ -37,7 +35,7 @@ index f103322..c3055e9 100644
  }
  
  // GetMessageType returns the name of this proto Message.
-@@ -38,6 +48,12 @@ func GetInstance(messageType string) (interface{}, error) {
+@@ -38,6 +48,12 @@
  }
  
  func GetInstanceOf(v *anypb.Any) (proto.Message, error) {
@@ -50,7 +48,7 @@ index f103322..c3055e9 100644
  	instance, err := GetInstance(V2TypeFromURL(v.TypeUrl))
  	if err != nil {
  		return nil, err
-@@ -46,6 +62,7 @@ func GetInstanceOf(v *anypb.Any) (proto.Message, error) {
+@@ -46,6 +62,7 @@
  	if err := proto.Unmarshal(v.Value, protoMessage); err != nil {
  		return nil, err
  	}
@@ -58,11 +56,9 @@ index f103322..c3055e9 100644
  	return protoMessage, nil
  }
  
-diff --git a/infra/conf/cfgcommon/socketcfg/socket.go b/infra/conf/cfgcommon/socketcfg/socket.go
-index cdbe5d5..eb4d4ee 100644
 --- a/infra/conf/cfgcommon/socketcfg/socket.go
 +++ b/infra/conf/cfgcommon/socketcfg/socket.go
-@@ -25,6 +25,13 @@ type SocketConfig struct {
+@@ -25,6 +25,13 @@
  type TLSFragmentationConfig struct {
  	TLSRecordFragmentation bool `json:"tlsRecordFragmentation"`
  	TCPSegmentation        bool `json:"tcpSegmentation"`
@@ -76,7 +72,7 @@ index cdbe5d5..eb4d4ee 100644
  }
  
  // Build implements Buildable.
-@@ -78,9 +85,20 @@ func (c *SocketConfig) Build() (*internet.SocketConfig, error) {
+@@ -78,9 +85,20 @@
  	}
  
  	if c.TLSFragmentation != nil {
@@ -97,11 +93,9 @@ index cdbe5d5..eb4d4ee 100644
  		}
  	}
  
-diff --git a/transport/internet/config.pb.go b/transport/internet/config.pb.go
-index af320c7..6a893db 100644
 --- a/transport/internet/config.pb.go
 +++ b/transport/internet/config.pb.go
-@@ -517,8 +517,13 @@ type TLSFragmentation struct {
+@@ -517,8 +517,13 @@
  	state                  protoimpl.MessageState `protogen:"open.v1"`
  	TlsRecordFragmentation bool                   `protobuf:"varint,1,opt,name=tls_record_fragmentation,json=tlsRecordFragmentation,proto3" json:"tls_record_fragmentation,omitempty"`
  	TcpSegmentation        bool                   `protobuf:"varint,2,opt,name=tcp_segmentation,json=tcpSegmentation,proto3" json:"tcp_segmentation,omitempty"`
@@ -117,7 +111,7 @@ index af320c7..6a893db 100644
  }
  
  func (x *TLSFragmentation) Reset() {
-@@ -565,6 +570,20 @@ func (x *TLSFragmentation) GetTcpSegmentation() bool {
+@@ -565,6 +570,20 @@
  	return false
  }
  
@@ -138,11 +132,9 @@ index af320c7..6a893db 100644
  var File_transport_internet_config_proto protoreflect.FileDescriptor
  
  const file_transport_internet_config_proto_rawDesc = "" +
-diff --git a/transport/internet/dialer.go b/transport/internet/dialer.go
-index 19a3433..fac3c26 100644
 --- a/transport/internet/dialer.go
 +++ b/transport/internet/dialer.go
-@@ -105,6 +105,8 @@ func DialSystem(ctx context.Context, dest net.Destination, sockopt *SocketConfig
+@@ -105,6 +105,8 @@
  				detourConn,
  				sockopt.TlsFragmentation.TlsRecordFragmentation,
  				sockopt.TlsFragmentation.TcpSegmentation,
@@ -151,7 +143,7 @@ index 19a3433..fac3c26 100644
  			), nil
  		}
  		return detourConn, nil
-@@ -121,6 +123,8 @@ func DialSystem(ctx context.Context, dest net.Destination, sockopt *SocketConfig
+@@ -121,6 +123,8 @@
  			rawConn,
  			sockopt.TlsFragmentation.TlsRecordFragmentation,
  			sockopt.TlsFragmentation.TcpSegmentation,
@@ -160,12 +152,10 @@ index 19a3433..fac3c26 100644
  		)
  		if connectionPool != nil {
  			return newTrackedConn(tlsfragmentConn, connectionPool), nil
-diff --git a/transport/internet/tlsfragment/tlsfragment.go b/transport/internet/tlsfragment/tlsfragment.go
-index 1a37716..a7b6af1 100644
 --- a/transport/internet/tlsfragment/tlsfragment.go
 +++ b/transport/internet/tlsfragment/tlsfragment.go
-@@ -12,12 +12,17 @@ import (
- 	"golang.org/x/net/publicsuffix"
+@@ -19,12 +19,17 @@
+ 	_ syscall.Conn = (*tcpConn)(nil)
  )
  
 -func NewTLSFragmentConn(ctx context.Context, conn net.Conn, splitRecord, splitPacket bool) net.Conn {
@@ -181,18 +171,18 @@ index 1a37716..a7b6af1 100644
 +		disorder:    disorder,
 +		ttl:         ttl,
  	}
- 	if tcpConn, ok := conn.(*net.TCPConn); ok {
- 		fragmentConn.tcpConn = tcpConn
-@@ -31,6 +36,8 @@ type tlsFragmentConn struct {
- 	ctx                context.Context
- 	splitPacket        bool
- 	splitRecord        bool
-+	disorder           bool
-+	ttl                int
- 	firstPacketWritten bool
- }
- 
-@@ -90,6 +97,39 @@ func (c *tlsFragmentConn) Write(b []byte) (int, error) {
+ 	if iface, ok := conn.(setNoDelay); ok {
+ 		fragmentConn.setNoDelay = iface.SetNoDelay
+@@ -56,6 +61,8 @@
+ 	ctx                     context.Context
+ 	splitPacket             bool
+ 	splitRecord             bool
++	disorder                bool
++	ttl                     int
+ 	firstClientHelloWritten bool
+ 	dummyCCSWritten         bool
+ 	handshakeFinished       bool
+@@ -164,6 +171,39 @@
  			}
  		}
  		if c.splitPacket {
@@ -206,14 +196,14 @@ index 1a37716..a7b6af1 100644
 +				if restore, ok := setSocketTTL(c.tcpConn, c.ttl); ok {
 +					if _, err := c.Conn.Write(payload); err != nil {
 +						restore()
-+						return 0, err
++						return err
 +					}
 +					// give the dying packet ~10ms to leave the host before the
 +					// TTL is restored
 +					select {
 +					case <-c.ctx.Done():
 +						restore()
-+						return 0, c.ctx.Err()
++						return c.ctx.Err()
 +					case <-time.After(10 * time.Millisecond):
 +					}
 +					restore()
@@ -222,7 +212,7 @@ index 1a37716..a7b6af1 100644
 +					if i != len(splitIndexes) {
 +						select {
 +						case <-c.ctx.Done():
-+							return 0, c.ctx.Err()
++							return c.ctx.Err()
 +						case <-time.After(time.Millisecond * time.Duration(20+rand.Intn(20))):
 +						}
 +					}
@@ -230,27 +220,23 @@ index 1a37716..a7b6af1 100644
 +				}
 +			}
  			if c.tcpConn != nil && i != len(splitIndexes) {
- 				if err := writeAndWaitAck(c.ctx, c.tcpConn, payload, time.Millisecond*time.Duration(20+rand.Intn(20))); err != nil {
- 					return 0, err
-diff --git a/transport/internet/tlsfragment/tlsfragment_darwin.go b/transport/internet/tlsfragment/tlsfragment_darwin.go
-index ad4d558..4ea5816 100644
+ 				err := writeAndWaitAck(c.ctx, c.tcpConn, payload, time.Millisecond*time.Duration(20+rand.Intn(20)))
+ 				if err != nil {
 --- a/transport/internet/tlsfragment/tlsfragment_darwin.go
 +++ b/transport/internet/tlsfragment/tlsfragment_darwin.go
-@@ -54,3 +54,9 @@ func writeAndWaitAck(ctx context.Context, conn *net.TCPConn, payload []byte, fal
+@@ -53,3 +53,9 @@
  	}
  	return nil
  }
 +
 +// setSocketTTL is only implemented on linux; other platforms fall back to the
 +// plain write path.
-+func setSocketTTL(conn *net.TCPConn, ttl int) (restore func(), ok bool) {
++func setSocketTTL(conn *tcpConn, ttl int) (restore func(), ok bool) {
 +	return nil, false
 +}
-diff --git a/transport/internet/tlsfragment/tlsfragment_linux.go b/transport/internet/tlsfragment/tlsfragment_linux.go
-index ffcf36f..c76b2f2 100644
 --- a/transport/internet/tlsfragment/tlsfragment_linux.go
 +++ b/transport/internet/tlsfragment/tlsfragment_linux.go
-@@ -54,3 +54,39 @@ func writeAndWaitAck(ctx context.Context, conn *net.TCPConn, payload []byte, fal
+@@ -53,3 +53,39 @@
  	}
  	return nil
  }
@@ -258,7 +244,7 @@ index ffcf36f..c76b2f2 100644
 +// setSocketTTL sets a temporary TTL on the socket and returns a restore
 +// function. Used by the "disorder" mode to send the first ClientHello fragment
 +// with a TTL that expires before it reaches any DPI system.
-+func setSocketTTL(conn *net.TCPConn, ttl int) (restore func(), ok bool) {
++func setSocketTTL(conn *tcpConn, ttl int) (restore func(), ok bool) {
 +	rawConn, err := conn.SyscallConn()
 +	if err != nil {
 +		return nil, false
@@ -290,31 +276,27 @@ index ffcf36f..c76b2f2 100644
 +		})
 +	}, true
 +}
-diff --git a/transport/internet/tlsfragment/tlsfragment_others.go b/transport/internet/tlsfragment/tlsfragment_others.go
-index 369ad53..06b5243 100644
 --- a/transport/internet/tlsfragment/tlsfragment_others.go
 +++ b/transport/internet/tlsfragment/tlsfragment_others.go
-@@ -19,3 +19,9 @@ func writeAndWaitAck(ctx context.Context, conn *net.TCPConn, payload []byte, fal
+@@ -18,3 +18,9 @@
  	}
  	return nil
  }
 +
 +// setSocketTTL is only implemented on linux; other platforms fall back to the
 +// plain write path.
-+func setSocketTTL(conn *net.TCPConn, ttl int) (restore func(), ok bool) {
++func setSocketTTL(conn *tcpConn, ttl int) (restore func(), ok bool) {
 +	return nil, false
 +}
-diff --git a/transport/internet/tlsfragment/tlsfragment_windows.go b/transport/internet/tlsfragment/tlsfragment_windows.go
-index e8fce54..9738dcb 100644
 --- a/transport/internet/tlsfragment/tlsfragment_windows.go
 +++ b/transport/internet/tlsfragment/tlsfragment_windows.go
-@@ -202,3 +202,9 @@ func writeAndWaitAckEStats(ctx context.Context, conn *net.TCPConn, payload []byt
+@@ -202,3 +202,9 @@
  		}
  	}
  }
 +
 +// setSocketTTL is only implemented on linux; other platforms fall back to the
 +// plain write path.
-+func setSocketTTL(conn *net.TCPConn, ttl int) (restore func(), ok bool) {
++func setSocketTTL(conn *tcpConn, ttl int) (restore func(), ok bool) {
 +	return nil, false
 +}
