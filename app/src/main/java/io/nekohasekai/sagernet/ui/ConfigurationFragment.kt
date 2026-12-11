@@ -63,7 +63,12 @@ import com.google.android.material.tabs.TabLayoutMediator
 import io.nekohasekai.sagernet.*
 import io.nekohasekai.sagernet.aidl.TrafficStats
 import io.nekohasekai.sagernet.bg.BaseService
+import io.nekohasekai.sagernet.bg.test.BATCH_URL_TEST_SIZE
+import io.nekohasekai.sagernet.bg.test.BatchTestItem
+import io.nekohasekai.sagernet.bg.test.V2RayBatchTestInstance
 import io.nekohasekai.sagernet.bg.test.V2RayTestInstance
+import io.nekohasekai.sagernet.bg.test.batchUrlTestCompatible
+import io.nekohasekai.sagernet.fmt.buildV2RayConfig
 import io.nekohasekai.sagernet.database.*
 import io.nekohasekai.sagernet.databinding.LayoutProfileListBinding
 import io.nekohasekai.sagernet.fmt.AbstractBean
@@ -948,7 +953,6 @@ class ConfigurationFragment @JvmOverloads constructor(
             profilesUnfiltered = profilesUnfiltered.filter {
                 !it.useBrowserForwarder()
             }
-            val profiles = ConcurrentLinkedQueue(profilesUnfiltered)
 
             val profileCount = profilesUnfiltered.size
             var finishedProfileCount = 0
@@ -985,47 +989,118 @@ class ConfigurationFragment @JvmOverloads constructor(
                 counterView.text = "0/$profileCount"
             }
 
+            // NextClave batch: shared per-node result bookkeeping for both
+            // test paths (batch chunks and classic one-core-per-node tests);
+            // statuses/pings/logs are written exactly like they were before.
+            suspend fun finishWith(
+                profile: ProxyEntity, ping: Int? = null,
+                error: String? = null, pluginNotFound: Boolean = false,
+            ) {
+                if (error != null) {
+                    profile.status = if (pluginNotFound) -1 else 3
+                    profile.ping = 0
+                    profile.error = error
+                } else {
+                    profile.status = 1
+                    profile.ping = ping ?: 0
+                    profile.error = null
+                }
+                onMainDispatcher {
+                    finishedProfileCount++
+                    counterView.text = "$finishedProfileCount/$profileCount"
+                }
+                ProfileManager.updateProfile(profile)
+                // NextClave: per-node result line for diagnostics
+                Logs.d("NextClave urltest: [${profile.displayName()}] -> " +
+                        "${profile.ping} ms (status=${profile.status})")
+            }
+
+            // NextClave batch: nodes able to share one core build are tested in
+            // chunks of BATCH_URL_TEST_SIZE through ONE V2RayBatchTestInstance
+            // each — one core start instead of one per node, so a group of
+            // e.g. 200 nodes initializes the core 4 times instead of 200. The
+            // per-node latency measurement itself is untouched: every probe
+            // still goes through the patched libexclavecore UrlTest (v2rayNG
+            // two-warmup minimum), the merged config only routes each probe
+            // to its node via a synthetic inbound tag. Custom configs (own
+            // inbounds) and balancers (observatory + balancer rules would
+            // hijack a merged config) keep the classic one-core-per-node path.
+            val batchQueue = ConcurrentLinkedQueue(profilesUnfiltered.filter {
+                it.batchUrlTestCompatible()
+            }.chunked(BATCH_URL_TEST_SIZE))
+            val soloProfiles = ConcurrentLinkedQueue(profilesUnfiltered.filterNot {
+                it.batchUrlTestCompatible()
+            })
+            val protectPathNow = if (protectedDial) {
+                SagerNet.deviceStorage.noBackupFilesDir.toString() + "/protect_path"
+            } else ""
+
             val testJobs = mutableListOf<Job>()
             // NextClave: workers with a wide stagger. Every worker runs a
             // full separate Xray core and a full TLS handshake; parallel cores
             // contend for CPU on a phone and skew the measured latency upwards.
             // Timeout defaults to 1500 ms (configurable in Settings): nodes
             // that fail to answer within it are usually not worth using.
+            // With the batch path a worker runs a full separate core per CHUNK
+            // (BATCH_URL_TEST_SIZE nodes) instead of per node.
             repeat(workers) { index ->
                 testJobs.add(launch {
                     delay(index * 500L)
                     while (isActive) {
-                        val profile = profiles.poll() ?: break
+                        val chunk = batchQueue.poll()
+                        if (chunk != null) {
+                            // NextClave batch: build the per-node configs up
+                            // front, so a broken node fails alone and never
+                            // poisons its whole chunk.
+                            val items = ArrayList<BatchTestItem>()
+                            for (profile in chunk) {
+                                profile.status = 0
+                                try {
+                                    items.add(BatchTestItem(profile, buildV2RayConfig(profile, forTest = true)))
+                                } catch (e: PluginManager.PluginNotFoundException) {
+                                    finishWith(profile, error = e.readableMessage, pluginNotFound = true)
+                                } catch (e: Exception) {
+                                    finishWith(profile, error = e.readableMessage)
+                                }
+                            }
+                            if (items.isNotEmpty()) {
+                                try {
+                                    V2RayBatchTestInstance(items, link, timeout, protectPath = protectPathNow).use {
+                                        it.doTestBatch { profile, ping, error ->
+                                            finishWith(profile, ping = ping, error = error)
+                                        }
+                                    }
+                                } catch (e: PluginManager.PluginNotFoundException) {
+                                    for (item in items) {
+                                        finishWith(item.profile, error = e.readableMessage, pluginNotFound = true)
+                                    }
+                                } catch (e: Exception) {
+                                    for (item in items) {
+                                        finishWith(item.profile, error = e.readableMessage)
+                                    }
+                                }
+                            }
+                            continue
+                        }
+
+                        val profile = soloProfiles.poll() ?: break
                         profile.status = 0
 
                         try {
                             val instance = if (DataStore.tunImplementation == TunImplementation.SYSTEM && DataStore.serviceMode == Key.MODE_VPN && SagerNet.started && DataStore.startedProfile > 0) {
-                                V2RayTestInstance(profile, link, timeout, protectPath = SagerNet.deviceStorage.noBackupFilesDir.toString() + "/protect_path")
+                                V2RayTestInstance(profile, link, timeout, protectPath = protectPathNow)
                             } else {
                                 V2RayTestInstance(profile, link, timeout)
                             }
                             val result = instance.use {
                                 it.doTest()
                             }
-                            profile.status = 1
-                            profile.ping = result
+                            finishWith(profile, ping = result)
                         } catch (e: PluginManager.PluginNotFoundException) {
-                            profile.status = -1
-                            profile.error = e.readableMessage
+                            finishWith(profile, error = e.readableMessage, pluginNotFound = true)
                         } catch (e: Exception) {
-                            profile.status = 3
-                            profile.error = e.readableMessage
+                            finishWith(profile, error = e.readableMessage)
                         }
-
-                        onMainDispatcher {
-                            finishedProfileCount++
-                            counterView.text = "$finishedProfileCount/$profileCount"
-                        }
-
-                        ProfileManager.updateProfile(profile)
-                        // NextClave: per-node result line for diagnostics
-                        Logs.d("NextClave urltest: [${profile.displayName()}] -> " +
-                                "${profile.ping} ms (status=${profile.status})")
                     }
                 })
             }
