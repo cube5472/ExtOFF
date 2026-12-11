@@ -42,9 +42,11 @@ import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import io.nekohasekai.sagernet.ktx.tryResume
 import io.nekohasekai.sagernet.ktx.tryResumeWithException
 import io.nekohasekai.sagernet.utils.DefaultNetworkListener
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import libexclavecore.Libexclavecore
 import kotlin.coroutines.Continuation
+import kotlin.coroutines.coroutineContext
 import kotlin.coroutines.suspendCoroutine
 
 /**
@@ -108,8 +110,19 @@ class V2RayBatchTestInstance(
      * CPU/network and skew the measured latency; parallelism across chunks is
      * provided by the urlTest workers). [onResult] is invoked per node as
      * soon as its probe finished, so the counter and the cards update live.
+     *
+     * Stop cooperation: the probe loop below runs in a detached GlobalScope
+     * coroutine — plain suspendCoroutine + runOnDefaultDispatcher do NOT
+     * observe job cancellation, so tapping the url-test counter (mainJob
+     * cancel in ConfigurationFragment.urlTest) could not stop a chunk and it
+     * kept probing all its nodes. Instead the loop captures the CALLER's job
+     * and checks it before every node: the in-flight probe finishes (bounded
+     * by the user timeout), the rest of the chunk is skipped, the instance is
+     * closed through the caller's use{} and the workers exit on their own
+     * isActive check, so queued chunks never start.
      */
     suspend fun doTestBatch(onResult: suspend (ProxyEntity, Int, String?) -> Unit) {
+        val callerJob: Job? = coroutineContext[Job]
         return suspendCoroutine { c ->
             continuation = c
             processes = GuardedProcessPool {
@@ -124,6 +137,9 @@ class V2RayBatchTestInstance(
                         delay(500L)
                     }
                     for ((slot, item) in items.withIndex()) {
+                        // NextClave: the counter tap cancelled the caller's
+                        // worker job — stop after the in-flight probe
+                        if (callerJob?.isActive == false) break
                         try {
                             val result = Libexclavecore.urlTest(
                                 v2rayPoint, batchInboundTag(slot), link,
