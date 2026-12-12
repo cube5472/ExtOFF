@@ -63,7 +63,13 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.gradle
-          key: gradle-${{ hashFiles('**/*.gradle.kts') }}
+          # NextClave: per-run key + prefix restore-keys (see debug.yml) —
+          # an immutable hashFiles key skipped the post-job save, so freshly
+          # downloaded artifacts were lost and every new run re-fetched them
+          # from the now rate-limited Maven Central (HTTP 429).
+          key: gradle-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            gradle-
       - name: Gradle Build
         run: |
           echo "sdk.dir=${ANDROID_HOME}" > local.properties

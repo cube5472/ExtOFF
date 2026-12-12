@@ -83,7 +83,16 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.gradle
-          key: gradle-debug-${{ hashFiles('**/*.gradle.kts') }}
+          # NextClave: Maven Central now rate-limits CI runners (HTTP 429),
+          # and an immutable hashFiles key silently skips the post-job save
+          # once it exists — every fresh artifact download died with the
+          # runner and each new run had to re-fetch from the rate-limited
+          # network. A per-run key + prefix restore-keys keeps the newest
+          # resolved cache state rolling forward: once one run resolves,
+          # the rest reuse it offline.
+          key: gradle-debug-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            gradle-debug-
       - name: Gradle Build
         run: |
           echo "sdk.dir=${ANDROID_HOME}" > local.properties
