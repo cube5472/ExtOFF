@@ -26,6 +26,8 @@ import android.view.View
 import android.view.animation.PathInterpolator
 import android.widget.TextView
 
+import io.nekohasekai.sagernet.R
+
 // NextClave "graphite" motion: two tiny, calm helpers shared by the main
 // status line (StatsBar), the url-test counter overlay and the per-node
 // latency captions. Damped timings only (110-260 ms), no bounce, no rainbow
