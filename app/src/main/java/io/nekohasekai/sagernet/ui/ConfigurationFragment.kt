@@ -931,6 +931,10 @@ class ConfigurationFragment @JvmOverloads constructor(
         val counterView = rootView.findViewById<TextView>(R.id.url_test_counter)
         counterView.isGone = false
         counterView.text = "…"
+        // NextClave (graphite): the counter overlay arrives calmly (fade plus
+        // a 4dp settle) instead of popping in; restarting a test just
+        // retargets the running fade, nothing stacks.
+        counterView.graphiteFadeIn()
 
         // NextClave: narrow counter overlay instead of full dialog; tap to cancel
         var mainJob: Job? = null
@@ -2227,7 +2231,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                     proxyEntity.status <= 0 -> {
                         if (showTraffic) {
                             profileStatus.text = trafficText.text
-                            profileStatus.setTextColor(requireContext().getColorAttr(android.R.attr.textColorSecondary))
+                            profileStatus.animateTextColor(requireContext().getColorAttr(android.R.attr.textColorSecondary))
                             trafficText.text = ""
                         } else {
                             profileStatus.text = ""
@@ -2235,11 +2239,17 @@ class ConfigurationFragment @JvmOverloads constructor(
                     }
                     proxyEntity.status == 1 -> {
                         profileStatus.text = getString(R.string.available, proxyEntity.ping)
-                        profileStatus.setTextColor(requireContext().getColour(R.color.material_green_500))
+                        // NextClave (graphite): muted sage instead of the bright
+                        // material green; the tint glides over 260 ms instead of
+                        // snapping (animateTextColor is a no-op when the color
+                        // did not change, so plain rebinds stay still).
+                        profileStatus.animateTextColor(requireContext().getColour(R.color.graphite_ok))
                     }
                     proxyEntity.status == 2 -> {
                         profileStatus.text = proxyEntity.error
-                        profileStatus.setTextColor(requireContext().getColour(R.color.material_red_500))
+                        // NextClave (graphite): dusty terracotta instead of the
+                        // bright material red — same meaning, half the volume.
+                        profileStatus.animateTextColor(requireContext().getColour(R.color.graphite_bad))
                     }
                     proxyEntity.status == 3 -> {
                         // NextClave: dead node shows a slightly larger grayscale
@@ -2269,7 +2279,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                         // NextClave: small subtle warning icon instead of the ugly red square
                         shareLayer.setBackgroundColor(Color.TRANSPARENT)
                         shareButton.setImageResource(R.drawable.ic_baseline_warning_24)
-                        shareButton.setColorFilter(requireContext().getColour(R.color.material_red_400))
+                        shareButton.setColorFilter(requireContext().getColour(R.color.graphite_bad))
                     } else {
                         shareLayer.setBackgroundColor(Color.TRANSPARENT)
                         shareButton.setImageResource(R.drawable.ic_social_share)
@@ -2327,7 +2337,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                 if (proxyEntity.status <= 0) {
                     if (showTraffic) {
                         profileStatus.text = trafficText.text
-                        profileStatus.setTextColor(requireContext().getColorAttr(android.R.attr.textColorSecondary))
+                        profileStatus.animateTextColor(requireContext().getColorAttr(android.R.attr.textColorSecondary))
                         trafficText.text = ""
                     } else {
                         profileStatus.text = ""
@@ -2341,7 +2351,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                 profileStatus.setCompoundDrawablesRelativeWithIntrinsicBounds(
                     null, null, null, null
                 )
-                profileStatus.setTextColor(view.context.getColorAttr(android.R.attr.textColorSecondary))
+                profileStatus.animateTextColor(view.context.getColorAttr(android.R.attr.textColorSecondary))
             }
 
             fun showCode(link: String) {

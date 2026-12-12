@@ -95,6 +95,7 @@ object Theme {
         R.style.ThemeOverlay_NextClave_CoalAccent27,
         R.style.ThemeOverlay_NextClave_CoalAccent28,
         R.style.ThemeOverlay_NextClave_CoalAccent29,
+        R.style.ThemeOverlay_NextClave_CoalAccent30,
     )
 
     val coalAccentStyleCount: Int get() = coalAccentStyles.size

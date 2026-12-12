@@ -6,4 +6,7 @@
 <resources>
     <item type="id" name="nav_configuration" />
     <item type="id" name="nav_group" />
+    <!-- NextClave "graphite": per-view tag slot for the running text-color
+         animator, so a rebind cancels the previous transition cleanly. -->
+    <item type="id" name="graphite_color_anim" />
 </resources>

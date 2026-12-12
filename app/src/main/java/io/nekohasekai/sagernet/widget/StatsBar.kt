@@ -29,6 +29,7 @@ import android.util.AttributeSet
 import android.util.Patterns
 import android.util.TypedValue
 import android.view.View
+import android.view.animation.PathInterpolator
 import android.widget.TextView
 import androidx.appcompat.widget.TooltipCompat
 import androidx.coordinatorlayout.widget.CoordinatorLayout
@@ -216,9 +217,35 @@ class StatsBar @JvmOverloads constructor(
         super.setOnClickListener(l)
     }
 
+    // NextClave (graphite): fast-out/slow-in settle curve for the status
+    // swap — framework PathInterpolator, the FastOutSlowIn easing itself.
+    private val statusEase = PathInterpolator(0.4f, 0f, 0.2f, 1f)
+
     private fun setStatus(text: CharSequence) {
-        statusText.text = text
+        if (!this::statusText.isInitialized) statusText = findViewById(R.id.status)
+        val tv = statusText
         TooltipCompat.setTooltipText(this, text)
+        if (tv.text.toString() == text.toString()) return
+        // NextClave (graphite): calm line swap instead of an instant repaint.
+        // The old line briefly fades out (110 ms), the new one fades back in
+        // (210 ms) on the shared FastOutSlowIn curve. A rapid sequence of
+        // updates just retargets the running fade (ViewPropertyAnimator is a
+        // per-view singleton and withEndAction does not fire on cancel), so
+        // connecting/testing/dead-node transitions never flicker or stack.
+        tv.animate().cancel()
+        tv.animate()
+            .alpha(0f)
+            .setDuration(110L)
+            .setInterpolator(statusEase)
+            .withEndAction {
+                tv.text = text
+                tv.animate()
+                    .alpha(1f)
+                    .setDuration(210L)
+                    .setInterpolator(statusEase)
+                    .start()
+            }
+            .start()
     }
 
     fun changeState(state: BaseService.State) {

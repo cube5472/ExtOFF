@@ -92,6 +92,13 @@
     <color name="coal_accent_29_sel">#FBFBFB</color>
     <color name="coal_accent_29_soft">#F8F8F8</color>
 
+    <!-- NextClave "graphite": muted sage accent (31st swatch in the coal
+         accent picker). Calm desaturated tone instead of the bright neons;
+        selectedColorPrimary is the light pastel shade, soft is the mid tone. -->
+    <color name="coal_accent_30">#7FAE92</color>
+    <color name="coal_accent_30_sel">#C2D8C9</color>
+    <color name="coal_accent_30_soft">#A3C7AE</color>
+
     <array name="coal_accent_colors">
         <item>@color/coal_accent_0</item>
         <item>@color/coal_accent_1</item>
@@ -123,5 +130,6 @@
         <item>@color/coal_accent_27</item>
         <item>@color/coal_accent_28</item>
         <item>@color/coal_accent_29</item>
+        <item>@color/coal_accent_30</item>
     </array>
 </resources>
