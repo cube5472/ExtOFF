@@ -142,6 +142,9 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var appTheme by configurationStore.int(Key.APP_THEME)
     // NextClave: 0 = theme default, 1..N = coal accent palette index
     var coalAccent by configurationStore.int(Key.COAL_ACCENT)
+    // NextClave: 0 = standard coal surfaces, 1..4 = interface palette
+    // (Coffee / Dusty rose / Pine / Midnight) layered over coal themes
+    var interfacePalette by configurationStore.int(Key.INTERFACE_PALETTE)
     var nightTheme by configurationStore.stringToInt(Key.NIGHT_THEME)
     var serviceMode by configurationStore.string(Key.SERVICE_MODE) { Key.MODE_VPN }
 

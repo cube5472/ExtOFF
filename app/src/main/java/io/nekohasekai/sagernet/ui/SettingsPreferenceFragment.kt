@@ -57,6 +57,7 @@ import io.nekohasekai.sagernet.utils.PackageCache
 import io.nekohasekai.sagernet.utils.Theme
 import io.nekohasekai.sagernet.widget.AccentPalettePreference
 import io.nekohasekai.sagernet.widget.ColorPickerPreference
+import io.nekohasekai.sagernet.widget.InterfacePalettePreference
 import io.nekohasekai.sagernet.widget.LinkOrContentPreference
 import kotlinx.coroutines.delay
 import java.io.File
@@ -200,6 +201,15 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         // NextClave: coal accent palette — recreate so every coal surface
         // (cards outline, selection, tabs, switches) picks up the new shade.
         findPreference<AccentPalettePreference>(Key.COAL_ACCENT)!!.setOnPreferenceChangeListener { _, _ ->
+            requireActivity().apply {
+                ActivityCompat.recreate(this)
+            }
+            true
+        }
+
+        // NextClave: interface palettes — recreate so the coal surfaces and
+        // the palette's default accent pick up the new palette immediately.
+        findPreference<InterfacePalettePreference>(Key.INTERFACE_PALETTE)!!.setOnPreferenceChangeListener { _, _ ->
             requireActivity().apply {
                 ActivityCompat.recreate(this)
             }

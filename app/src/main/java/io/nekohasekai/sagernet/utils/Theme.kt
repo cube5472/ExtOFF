@@ -104,6 +104,26 @@ object Theme {
         return coalAccentStyles[index]
     }
 
+    // NextClave: interface palettes (Coffee / Dusty rose / Pine / Midnight).
+    // Surface overlays repaint the coal surfaces (window background, cards,
+    // app bar, navigation bar, item shapes); accent overlays supply the
+    // palette's own muted accent and are applied ONLY when the user has not
+    // picked an explicit accent shade - a chosen accent always wins.
+    // Applied via Theme.applyInterfacePalette, only on dark-only (coal)
+    // themes, so light themes are never affected.
+    private val interfacePaletteStyles = intArrayOf(
+        R.style.ThemeOverlay_NextClave_InterfaceCoffee,
+        R.style.ThemeOverlay_NextClave_InterfaceMauve,
+        R.style.ThemeOverlay_NextClave_InterfacePine,
+        R.style.ThemeOverlay_NextClave_InterfaceMidnight,
+    )
+    private val interfacePaletteAccentStyles = intArrayOf(
+        R.style.ThemeOverlay_NextClave_InterfaceCoffeeAccent,
+        R.style.ThemeOverlay_NextClave_InterfaceMauveAccent,
+        R.style.ThemeOverlay_NextClave_InterfacePineAccent,
+        R.style.ThemeOverlay_NextClave_InterfaceMidnightAccent,
+    )
+
     // NextClave: exact accent shade for coal themes. Overrides colorPrimary /
     // colorAccent / coalBorderColor (card outline) / selectedColorPrimary /
     // tab indicator and related tones on top of the already-set coal theme.
@@ -115,14 +135,28 @@ object Theme {
         context.theme.applyStyle(coalAccentStyles[index - 1], true)
     }
 
+    // NextClave: interface palette on top of the coal theme (and after the
+    // accent overlay, so the explicit accent shades keep their priority).
+    fun applyInterfacePalette(context: Context) {
+        val index = DataStore.interfacePalette
+        if (index < 1 || index > interfacePaletteStyles.size) return
+        if (!isDarkOnlyTheme()) return
+        context.theme.applyStyle(interfacePaletteStyles[index - 1], true)
+        if (DataStore.coalAccent < 1) {
+            context.theme.applyStyle(interfacePaletteAccentStyles[index - 1], true)
+        }
+    }
+
     fun apply(context: Context) {
         context.setTheme(getTheme())
         applyCoalAccent(context)
+        applyInterfacePalette(context)
     }
 
     fun applyDialog(context: Context) {
         context.setTheme(getDialogTheme())
         applyCoalAccent(context)
+        applyInterfacePalette(context)
     }
 
     fun getTheme(): Int {

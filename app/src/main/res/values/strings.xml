@@ -12,6 +12,13 @@
     <string name="theme">Theme</string>
     <string name="coal_accent_palette">Accent palette</string>
     <string name="coal_accent_palette_sum">Fine-tune the shade of the card outline, selection and accents for coal themes</string>
+    <string name="interface_palette">Interface palettes</string>
+    <string name="interface_palette_sum">Calm dark palettes layered over coal themes: surfaces plus a matching accent</string>
+    <string name="interface_palette_default">Standard</string>
+    <string name="interface_palette_coffee">Coffee</string>
+    <string name="interface_palette_mauve">Dusty rose</string>
+    <string name="interface_palette_pine">Pine</string>
+    <string name="interface_palette_midnight">Midnight</string>
     <string name="group_default">Ungrouped</string>
     <string name="quick_toggle">Toggle</string>
     <string name="menu_traffic">Traffic</string>
