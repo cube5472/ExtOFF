@@ -39,8 +39,8 @@ import android.view.ViewGroup
 import android.view.Window
 import android.view.animation.LinearInterpolator
 import android.view.animation.PathInterpolator
-import android.widget.RecyclerView
 import androidx.annotation.AttrRes
+import androidx.recyclerview.widget.RecyclerView
 
 import io.nekohasekai.sagernet.database.DataStore
 import java.util.Random
@@ -104,7 +104,6 @@ fun RecyclerView.abyssRise() {
  * the same cascade runs as a plain fade so the motion stays coherent.
  */
 fun RecyclerView.moonstoneReveal() {
-    val blurAllowed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && DataStore.glassEffects
     for (index in 0 until childCount) {
         val child = getChildAt(index)
         child.animate().cancel()
@@ -115,7 +114,11 @@ fun RecyclerView.moonstoneReveal() {
             .setStartDelay(index * 40L)
             .setInterpolator(DIRECTIONAL_EASE)
             .start()
-        if (!blurAllowed) continue
+        // Direct SDK_INT early-exits: the NewApi lint check (fatal in
+        // lintVitalRelease) follows this pattern; an aliased boolean
+        // condition it does not reliably track.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) continue
+        if (!DataStore.glassEffects) continue
         // API 31+ only: animate the blur radius down to zero. The animator
         // holds the view reference, so a view recycled mid-flight is still
         // cleaned up on end (RenderEffect reset) — nothing leaks into a
