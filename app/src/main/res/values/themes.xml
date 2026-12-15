@@ -49,6 +49,11 @@
         <item name="coalAppBarColor">?colorPrimary</item>
         <item name="coalBorderColor">@android:color/transparent</item>
 
+        <!-- NextClave (accent precision): scoped accent fallback so
+             ?attr/coalAccentColor resolves on every theme (the profile
+             captions consume it; unresolved attrs crash with #0x0). -->
+        <item name="coalAccentColor">?colorAccent</item>
+
         <!-- NextClave (directional): semantic state colors and the bottom
              panel glow. Defaults = graphite tones (the standard coal look);
              directional interface palettes override them per theme. The
@@ -91,6 +96,10 @@
 
         <item name="fabColorBackground">?colorPrimary</item>
         <item name="selectedColorPrimary">?colorPrimary</item>
+
+        <!-- NextClave (accent precision): scoped accent fallback for
+             dialog-inflated layouts (see Theme.SagerNet). -->
+        <item name="coalAccentColor">?colorAccent</item>
         <item name="actionBarTheme">@style/ThemeOverlay.AppCompat.Dark.ActionBar</item>
         <item name="tabTextColor">#99FFFFFF</item>
         <item name="tabSelectedTextColor">@color/white</item>
@@ -187,6 +196,7 @@
         <item name="colorPrimary">@color/coal_green</item>
         <item name="colorPrimaryDark">@color/coal_black</item>
         <item name="colorAccent">@color/coal_green</item>
+        <item name="coalAccentColor">@color/coal_green</item>
         <item name="colorMaterial100">@color/coal_green_100</item>
         <item name="colorMaterial300">@color/coal_green_300</item>
 
@@ -213,6 +223,7 @@
         <item name="colorPrimary">@color/coal_turquoise</item>
         <item name="colorPrimaryDark">@color/coal_black</item>
         <item name="colorAccent">@color/coal_turquoise</item>
+        <item name="coalAccentColor">@color/coal_turquoise</item>
         <item name="colorMaterial100">@color/coal_turquoise_100</item>
         <item name="colorMaterial300">@color/coal_turquoise_300</item>
 
@@ -232,8 +243,8 @@
         <item name="tabIndicatorColor">@color/coal_turquoise</item>
         <item name="tabRippleColor">@color/coal_turquoise</item>
 
-        <item name="accentOrTextSecondary">?colorAccent</item>
-        <item name="accentOrTextPrimary">?colorAccent</item>
+        <item name="accentOrTextSecondary">?coalAccentColor</item>
+        <item name="accentOrTextPrimary">?coalAccentColor</item>
         <item name="primaryOrTextSecondary">?colorPrimary</item>
         <item name="primaryOrTextPrimary">?colorPrimary</item>
     </style>
@@ -242,6 +253,7 @@
         <item name="colorPrimary">@color/coal_pink</item>
         <item name="colorPrimaryDark">@color/coal_black</item>
         <item name="colorAccent">@color/coal_pink</item>
+        <item name="coalAccentColor">@color/coal_pink</item>
         <item name="colorMaterial100">@color/coal_pink_100</item>
         <item name="colorMaterial300">@color/coal_pink_300</item>
 
@@ -261,8 +273,8 @@
         <item name="tabIndicatorColor">@color/coal_pink</item>
         <item name="tabRippleColor">@color/coal_pink</item>
 
-        <item name="accentOrTextSecondary">?colorAccent</item>
-        <item name="accentOrTextPrimary">?colorAccent</item>
+        <item name="accentOrTextSecondary">?coalAccentColor</item>
+        <item name="accentOrTextPrimary">?coalAccentColor</item>
         <item name="primaryOrTextSecondary">?colorPrimary</item>
         <item name="primaryOrTextPrimary">?colorPrimary</item>
     </style>
@@ -271,6 +283,7 @@
         <item name="colorPrimary">@color/coal_green</item>
         <item name="colorPrimaryDark">@color/coal_black</item>
         <item name="colorAccent">@color/coal_green</item>
+        <item name="coalAccentColor">@color/coal_green</item>
         <item name="colorMaterial100">@color/coal_green_100</item>
         <item name="colorMaterial300">@color/coal_green_300</item>
 
@@ -492,6 +505,7 @@
         <item name="colorPrimary">@color/coal_turquoise</item>
         <item name="colorPrimaryDark">@color/coal_black</item>
         <item name="colorAccent">@color/coal_turquoise</item>
+        <item name="coalAccentColor">@color/coal_turquoise</item>
         <item name="colorMaterial100">@color/coal_turquoise_100</item>
         <item name="colorMaterial300">@color/coal_turquoise_300</item>
 
@@ -508,8 +522,8 @@
         <item name="fabColorBackground">@color/coal_black</item>
         <item name="itemShapeFillColor">@color/coal_shape</item>
 
-        <item name="accentOrTextSecondary">?colorAccent</item>
-        <item name="accentOrTextPrimary">?colorAccent</item>
+        <item name="accentOrTextSecondary">?coalAccentColor</item>
+        <item name="accentOrTextPrimary">?coalAccentColor</item>
         <item name="primaryOrTextSecondary">?colorPrimary</item>
         <item name="primaryOrTextPrimary">?colorPrimary</item>
     </style>
@@ -518,6 +532,7 @@
         <item name="colorPrimary">@color/coal_pink</item>
         <item name="colorPrimaryDark">@color/coal_black</item>
         <item name="colorAccent">@color/coal_pink</item>
+        <item name="coalAccentColor">@color/coal_pink</item>
         <item name="colorMaterial100">@color/coal_pink_100</item>
         <item name="colorMaterial300">@color/coal_pink_300</item>
 
@@ -534,8 +549,8 @@
         <item name="fabColorBackground">@color/coal_black</item>
         <item name="itemShapeFillColor">@color/coal_shape</item>
 
-        <item name="accentOrTextSecondary">?colorAccent</item>
-        <item name="accentOrTextPrimary">?colorAccent</item>
+        <item name="accentOrTextSecondary">?coalAccentColor</item>
+        <item name="accentOrTextPrimary">?coalAccentColor</item>
         <item name="primaryOrTextSecondary">?colorPrimary</item>
         <item name="primaryOrTextPrimary">?colorPrimary</item>
     </style>
@@ -730,304 +745,281 @@
     <!-- NextClave coal accent palette overlays (generated). Applied via
          Theme.applyCoalAccent() when the user picks a shade in Settings. -->
     <style name="ThemeOverlay.NextClave.CoalAccent0" parent="">
-        <item name="colorPrimary">@color/coal_accent_0</item>
-        <item name="colorAccent">@color/coal_accent_0</item>
-        <item name="coalBorderColor">@color/coal_accent_0</item>
+        <!-- NextClave (accent precision): scoped shades only. The solid
+             tone colors the status captions (coalAccentColor) and the tab
+             indicator; _soft colors borders (cards, panel outline, app bar
+             rim, URL-test counter) and tab ripples; _sel colors the
+             selection stripe and progress indicators. colorPrimary /
+             colorAccent are intentionally NOT overridden - switches,
+             buttons, dialogs and the FAB keep the theme colors. -->
+        <item name="coalAccentColor">@color/coal_accent_0</item>
+        <item name="coalBorderColor">@color/coal_accent_0_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_0_sel</item>
         <item name="colorMaterial100">@color/coal_accent_0_sel</item>
         <item name="colorMaterial300">@color/coal_accent_0_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_0</item>
-        <item name="tabRippleColor">@color/coal_accent_0</item>
+        <item name="tabRippleColor">@color/coal_accent_0_soft</item>
     </style>
     <style name="ThemeOverlay.NextClave.CoalAccent1" parent="">
-        <item name="colorPrimary">@color/coal_accent_1</item>
-        <item name="colorAccent">@color/coal_accent_1</item>
-        <item name="coalBorderColor">@color/coal_accent_1</item>
+        <item name="coalAccentColor">@color/coal_accent_1</item>
+        <item name="coalBorderColor">@color/coal_accent_1_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_1_sel</item>
         <item name="colorMaterial100">@color/coal_accent_1_sel</item>
         <item name="colorMaterial300">@color/coal_accent_1_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_1</item>
-        <item name="tabRippleColor">@color/coal_accent_1</item>
+        <item name="tabRippleColor">@color/coal_accent_1_soft</item>
     </style>
     <style name="ThemeOverlay.NextClave.CoalAccent2" parent="">
-        <item name="colorPrimary">@color/coal_accent_2</item>
-        <item name="colorAccent">@color/coal_accent_2</item>
-        <item name="coalBorderColor">@color/coal_accent_2</item>
+        <item name="coalAccentColor">@color/coal_accent_2</item>
+        <item name="coalBorderColor">@color/coal_accent_2_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_2_sel</item>
         <item name="colorMaterial100">@color/coal_accent_2_sel</item>
         <item name="colorMaterial300">@color/coal_accent_2_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_2</item>
-        <item name="tabRippleColor">@color/coal_accent_2</item>
+        <item name="tabRippleColor">@color/coal_accent_2_soft</item>
     </style>
     <style name="ThemeOverlay.NextClave.CoalAccent3" parent="">
-        <item name="colorPrimary">@color/coal_accent_3</item>
-        <item name="colorAccent">@color/coal_accent_3</item>
-        <item name="coalBorderColor">@color/coal_accent_3</item>
+        <item name="coalAccentColor">@color/coal_accent_3</item>
+        <item name="coalBorderColor">@color/coal_accent_3_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_3_sel</item>
         <item name="colorMaterial100">@color/coal_accent_3_sel</item>
         <item name="colorMaterial300">@color/coal_accent_3_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_3</item>
-        <item name="tabRippleColor">@color/coal_accent_3</item>
+        <item name="tabRippleColor">@color/coal_accent_3_soft</item>
     </style>
     <style name="ThemeOverlay.NextClave.CoalAccent4" parent="">
-        <item name="colorPrimary">@color/coal_accent_4</item>
-        <item name="colorAccent">@color/coal_accent_4</item>
-        <item name="coalBorderColor">@color/coal_accent_4</item>
+        <item name="coalAccentColor">@color/coal_accent_4</item>
+        <item name="coalBorderColor">@color/coal_accent_4_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_4_sel</item>
         <item name="colorMaterial100">@color/coal_accent_4_sel</item>
         <item name="colorMaterial300">@color/coal_accent_4_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_4</item>
-        <item name="tabRippleColor">@color/coal_accent_4</item>
+        <item name="tabRippleColor">@color/coal_accent_4_soft</item>
     </style>
     <style name="ThemeOverlay.NextClave.CoalAccent5" parent="">
-        <item name="colorPrimary">@color/coal_accent_5</item>
-        <item name="colorAccent">@color/coal_accent_5</item>
-        <item name="coalBorderColor">@color/coal_accent_5</item>
+        <item name="coalAccentColor">@color/coal_accent_5</item>
+        <item name="coalBorderColor">@color/coal_accent_5_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_5_sel</item>
         <item name="colorMaterial100">@color/coal_accent_5_sel</item>
         <item name="colorMaterial300">@color/coal_accent_5_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_5</item>
-        <item name="tabRippleColor">@color/coal_accent_5</item>
+        <item name="tabRippleColor">@color/coal_accent_5_soft</item>
     </style>
     <style name="ThemeOverlay.NextClave.CoalAccent6" parent="">
-        <item name="colorPrimary">@color/coal_accent_6</item>
-        <item name="colorAccent">@color/coal_accent_6</item>
-        <item name="coalBorderColor">@color/coal_accent_6</item>
+        <item name="coalAccentColor">@color/coal_accent_6</item>
+        <item name="coalBorderColor">@color/coal_accent_6_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_6_sel</item>
         <item name="colorMaterial100">@color/coal_accent_6_sel</item>
         <item name="colorMaterial300">@color/coal_accent_6_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_6</item>
-        <item name="tabRippleColor">@color/coal_accent_6</item>
+        <item name="tabRippleColor">@color/coal_accent_6_soft</item>
     </style>
     <style name="ThemeOverlay.NextClave.CoalAccent7" parent="">
-        <item name="colorPrimary">@color/coal_accent_7</item>
-        <item name="colorAccent">@color/coal_accent_7</item>
-        <item name="coalBorderColor">@color/coal_accent_7</item>
+        <item name="coalAccentColor">@color/coal_accent_7</item>
+        <item name="coalBorderColor">@color/coal_accent_7_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_7_sel</item>
         <item name="colorMaterial100">@color/coal_accent_7_sel</item>
         <item name="colorMaterial300">@color/coal_accent_7_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_7</item>
-        <item name="tabRippleColor">@color/coal_accent_7</item>
+        <item name="tabRippleColor">@color/coal_accent_7_soft</item>
     </style>
     <style name="ThemeOverlay.NextClave.CoalAccent8" parent="">
-        <item name="colorPrimary">@color/coal_accent_8</item>
-        <item name="colorAccent">@color/coal_accent_8</item>
-        <item name="coalBorderColor">@color/coal_accent_8</item>
+        <item name="coalAccentColor">@color/coal_accent_8</item>
+        <item name="coalBorderColor">@color/coal_accent_8_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_8_sel</item>
         <item name="colorMaterial100">@color/coal_accent_8_sel</item>
         <item name="colorMaterial300">@color/coal_accent_8_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_8</item>
-        <item name="tabRippleColor">@color/coal_accent_8</item>
+        <item name="tabRippleColor">@color/coal_accent_8_soft</item>
     </style>
     <style name="ThemeOverlay.NextClave.CoalAccent9" parent="">
-        <item name="colorPrimary">@color/coal_accent_9</item>
-        <item name="colorAccent">@color/coal_accent_9</item>
-        <item name="coalBorderColor">@color/coal_accent_9</item>
+        <item name="coalAccentColor">@color/coal_accent_9</item>
+        <item name="coalBorderColor">@color/coal_accent_9_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_9_sel</item>
         <item name="colorMaterial100">@color/coal_accent_9_sel</item>
         <item name="colorMaterial300">@color/coal_accent_9_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_9</item>
-        <item name="tabRippleColor">@color/coal_accent_9</item>
+        <item name="tabRippleColor">@color/coal_accent_9_soft</item>
     </style>
     <style name="ThemeOverlay.NextClave.CoalAccent10" parent="">
-        <item name="colorPrimary">@color/coal_accent_10</item>
-        <item name="colorAccent">@color/coal_accent_10</item>
-        <item name="coalBorderColor">@color/coal_accent_10</item>
+        <item name="coalAccentColor">@color/coal_accent_10</item>
+        <item name="coalBorderColor">@color/coal_accent_10_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_10_sel</item>
         <item name="colorMaterial100">@color/coal_accent_10_sel</item>
         <item name="colorMaterial300">@color/coal_accent_10_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_10</item>
-        <item name="tabRippleColor">@color/coal_accent_10</item>
+        <item name="tabRippleColor">@color/coal_accent_10_soft</item>
     </style>
     <style name="ThemeOverlay.NextClave.CoalAccent11" parent="">
-        <item name="colorPrimary">@color/coal_accent_11</item>
-        <item name="colorAccent">@color/coal_accent_11</item>
-        <item name="coalBorderColor">@color/coal_accent_11</item>
+        <item name="coalAccentColor">@color/coal_accent_11</item>
+        <item name="coalBorderColor">@color/coal_accent_11_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_11_sel</item>
         <item name="colorMaterial100">@color/coal_accent_11_sel</item>
         <item name="colorMaterial300">@color/coal_accent_11_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_11</item>
-        <item name="tabRippleColor">@color/coal_accent_11</item>
+        <item name="tabRippleColor">@color/coal_accent_11_soft</item>
     </style>
     <style name="ThemeOverlay.NextClave.CoalAccent12" parent="">
-        <item name="colorPrimary">@color/coal_accent_12</item>
-        <item name="colorAccent">@color/coal_accent_12</item>
-        <item name="coalBorderColor">@color/coal_accent_12</item>
+        <item name="coalAccentColor">@color/coal_accent_12</item>
+        <item name="coalBorderColor">@color/coal_accent_12_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_12_sel</item>
         <item name="colorMaterial100">@color/coal_accent_12_sel</item>
         <item name="colorMaterial300">@color/coal_accent_12_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_12</item>
-        <item name="tabRippleColor">@color/coal_accent_12</item>
+        <item name="tabRippleColor">@color/coal_accent_12_soft</item>
     </style>
     <style name="ThemeOverlay.NextClave.CoalAccent13" parent="">
-        <item name="colorPrimary">@color/coal_accent_13</item>
-        <item name="colorAccent">@color/coal_accent_13</item>
-        <item name="coalBorderColor">@color/coal_accent_13</item>
+        <item name="coalAccentColor">@color/coal_accent_13</item>
+        <item name="coalBorderColor">@color/coal_accent_13_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_13_sel</item>
         <item name="colorMaterial100">@color/coal_accent_13_sel</item>
         <item name="colorMaterial300">@color/coal_accent_13_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_13</item>
-        <item name="tabRippleColor">@color/coal_accent_13</item>
+        <item name="tabRippleColor">@color/coal_accent_13_soft</item>
     </style>
     <style name="ThemeOverlay.NextClave.CoalAccent14" parent="">
-        <item name="colorPrimary">@color/coal_accent_14</item>
-        <item name="colorAccent">@color/coal_accent_14</item>
-        <item name="coalBorderColor">@color/coal_accent_14</item>
+        <item name="coalAccentColor">@color/coal_accent_14</item>
+        <item name="coalBorderColor">@color/coal_accent_14_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_14_sel</item>
         <item name="colorMaterial100">@color/coal_accent_14_sel</item>
         <item name="colorMaterial300">@color/coal_accent_14_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_14</item>
-        <item name="tabRippleColor">@color/coal_accent_14</item>
+        <item name="tabRippleColor">@color/coal_accent_14_soft</item>
     </style>
     <style name="ThemeOverlay.NextClave.CoalAccent15" parent="">
-        <item name="colorPrimary">@color/coal_accent_15</item>
-        <item name="colorAccent">@color/coal_accent_15</item>
-        <item name="coalBorderColor">@color/coal_accent_15</item>
+        <item name="coalAccentColor">@color/coal_accent_15</item>
+        <item name="coalBorderColor">@color/coal_accent_15_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_15_sel</item>
         <item name="colorMaterial100">@color/coal_accent_15_sel</item>
         <item name="colorMaterial300">@color/coal_accent_15_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_15</item>
-        <item name="tabRippleColor">@color/coal_accent_15</item>
+        <item name="tabRippleColor">@color/coal_accent_15_soft</item>
     </style>
     <style name="ThemeOverlay.NextClave.CoalAccent16" parent="">
-        <item name="colorPrimary">@color/coal_accent_16</item>
-        <item name="colorAccent">@color/coal_accent_16</item>
-        <item name="coalBorderColor">@color/coal_accent_16</item>
+        <item name="coalAccentColor">@color/coal_accent_16</item>
+        <item name="coalBorderColor">@color/coal_accent_16_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_16_sel</item>
         <item name="colorMaterial100">@color/coal_accent_16_sel</item>
         <item name="colorMaterial300">@color/coal_accent_16_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_16</item>
-        <item name="tabRippleColor">@color/coal_accent_16</item>
+        <item name="tabRippleColor">@color/coal_accent_16_soft</item>
     </style>
     <style name="ThemeOverlay.NextClave.CoalAccent17" parent="">
-        <item name="colorPrimary">@color/coal_accent_17</item>
-        <item name="colorAccent">@color/coal_accent_17</item>
-        <item name="coalBorderColor">@color/coal_accent_17</item>
+        <item name="coalAccentColor">@color/coal_accent_17</item>
+        <item name="coalBorderColor">@color/coal_accent_17_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_17_sel</item>
         <item name="colorMaterial100">@color/coal_accent_17_sel</item>
         <item name="colorMaterial300">@color/coal_accent_17_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_17</item>
-        <item name="tabRippleColor">@color/coal_accent_17</item>
+        <item name="tabRippleColor">@color/coal_accent_17_soft</item>
     </style>
     <style name="ThemeOverlay.NextClave.CoalAccent18" parent="">
-        <item name="colorPrimary">@color/coal_accent_18</item>
-        <item name="colorAccent">@color/coal_accent_18</item>
-        <item name="coalBorderColor">@color/coal_accent_18</item>
+        <item name="coalAccentColor">@color/coal_accent_18</item>
+        <item name="coalBorderColor">@color/coal_accent_18_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_18_sel</item>
         <item name="colorMaterial100">@color/coal_accent_18_sel</item>
         <item name="colorMaterial300">@color/coal_accent_18_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_18</item>
-        <item name="tabRippleColor">@color/coal_accent_18</item>
+        <item name="tabRippleColor">@color/coal_accent_18_soft</item>
     </style>
     <style name="ThemeOverlay.NextClave.CoalAccent19" parent="">
-        <item name="colorPrimary">@color/coal_accent_19</item>
-        <item name="colorAccent">@color/coal_accent_19</item>
-        <item name="coalBorderColor">@color/coal_accent_19</item>
+        <item name="coalAccentColor">@color/coal_accent_19</item>
+        <item name="coalBorderColor">@color/coal_accent_19_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_19_sel</item>
         <item name="colorMaterial100">@color/coal_accent_19_sel</item>
         <item name="colorMaterial300">@color/coal_accent_19_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_19</item>
-        <item name="tabRippleColor">@color/coal_accent_19</item>
+        <item name="tabRippleColor">@color/coal_accent_19_soft</item>
     </style>
     <style name="ThemeOverlay.NextClave.CoalAccent20" parent="">
-        <item name="colorPrimary">@color/coal_accent_20</item>
-        <item name="colorAccent">@color/coal_accent_20</item>
-        <item name="coalBorderColor">@color/coal_accent_20</item>
+        <item name="coalAccentColor">@color/coal_accent_20</item>
+        <item name="coalBorderColor">@color/coal_accent_20_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_20_sel</item>
         <item name="colorMaterial100">@color/coal_accent_20_sel</item>
         <item name="colorMaterial300">@color/coal_accent_20_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_20</item>
-        <item name="tabRippleColor">@color/coal_accent_20</item>
+        <item name="tabRippleColor">@color/coal_accent_20_soft</item>
     </style>
     <style name="ThemeOverlay.NextClave.CoalAccent21" parent="">
-        <item name="colorPrimary">@color/coal_accent_21</item>
-        <item name="colorAccent">@color/coal_accent_21</item>
-        <item name="coalBorderColor">@color/coal_accent_21</item>
+        <item name="coalAccentColor">@color/coal_accent_21</item>
+        <item name="coalBorderColor">@color/coal_accent_21_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_21_sel</item>
         <item name="colorMaterial100">@color/coal_accent_21_sel</item>
         <item name="colorMaterial300">@color/coal_accent_21_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_21</item>
-        <item name="tabRippleColor">@color/coal_accent_21</item>
+        <item name="tabRippleColor">@color/coal_accent_21_soft</item>
     </style>
     <style name="ThemeOverlay.NextClave.CoalAccent22" parent="">
-        <item name="colorPrimary">@color/coal_accent_22</item>
-        <item name="colorAccent">@color/coal_accent_22</item>
-        <item name="coalBorderColor">@color/coal_accent_22</item>
+        <item name="coalAccentColor">@color/coal_accent_22</item>
+        <item name="coalBorderColor">@color/coal_accent_22_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_22_sel</item>
         <item name="colorMaterial100">@color/coal_accent_22_sel</item>
         <item name="colorMaterial300">@color/coal_accent_22_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_22</item>
-        <item name="tabRippleColor">@color/coal_accent_22</item>
+        <item name="tabRippleColor">@color/coal_accent_22_soft</item>
     </style>
     <style name="ThemeOverlay.NextClave.CoalAccent23" parent="">
-        <item name="colorPrimary">@color/coal_accent_23</item>
-        <item name="colorAccent">@color/coal_accent_23</item>
-        <item name="coalBorderColor">@color/coal_accent_23</item>
+        <item name="coalAccentColor">@color/coal_accent_23</item>
+        <item name="coalBorderColor">@color/coal_accent_23_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_23_sel</item>
         <item name="colorMaterial100">@color/coal_accent_23_sel</item>
         <item name="colorMaterial300">@color/coal_accent_23_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_23</item>
-        <item name="tabRippleColor">@color/coal_accent_23</item>
+        <item name="tabRippleColor">@color/coal_accent_23_soft</item>
     </style>
     <style name="ThemeOverlay.NextClave.CoalAccent24" parent="">
-        <item name="colorPrimary">@color/coal_accent_24</item>
-        <item name="colorAccent">@color/coal_accent_24</item>
-        <item name="coalBorderColor">@color/coal_accent_24</item>
+        <item name="coalAccentColor">@color/coal_accent_24</item>
+        <item name="coalBorderColor">@color/coal_accent_24_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_24_sel</item>
         <item name="colorMaterial100">@color/coal_accent_24_sel</item>
         <item name="colorMaterial300">@color/coal_accent_24_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_24</item>
-        <item name="tabRippleColor">@color/coal_accent_24</item>
+        <item name="tabRippleColor">@color/coal_accent_24_soft</item>
     </style>
     <style name="ThemeOverlay.NextClave.CoalAccent25" parent="">
-        <item name="colorPrimary">@color/coal_accent_25</item>
-        <item name="colorAccent">@color/coal_accent_25</item>
-        <item name="coalBorderColor">@color/coal_accent_25</item>
+        <item name="coalAccentColor">@color/coal_accent_25</item>
+        <item name="coalBorderColor">@color/coal_accent_25_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_25_sel</item>
         <item name="colorMaterial100">@color/coal_accent_25_sel</item>
         <item name="colorMaterial300">@color/coal_accent_25_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_25</item>
-        <item name="tabRippleColor">@color/coal_accent_25</item>
+        <item name="tabRippleColor">@color/coal_accent_25_soft</item>
     </style>
     <style name="ThemeOverlay.NextClave.CoalAccent26" parent="">
-        <item name="colorPrimary">@color/coal_accent_26</item>
-        <item name="colorAccent">@color/coal_accent_26</item>
-        <item name="coalBorderColor">@color/coal_accent_26</item>
+        <item name="coalAccentColor">@color/coal_accent_26</item>
+        <item name="coalBorderColor">@color/coal_accent_26_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_26_sel</item>
         <item name="colorMaterial100">@color/coal_accent_26_sel</item>
         <item name="colorMaterial300">@color/coal_accent_26_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_26</item>
-        <item name="tabRippleColor">@color/coal_accent_26</item>
+        <item name="tabRippleColor">@color/coal_accent_26_soft</item>
     </style>
     <style name="ThemeOverlay.NextClave.CoalAccent27" parent="">
-        <item name="colorPrimary">@color/coal_accent_27</item>
-        <item name="colorAccent">@color/coal_accent_27</item>
-        <item name="coalBorderColor">@color/coal_accent_27</item>
+        <item name="coalAccentColor">@color/coal_accent_27</item>
+        <item name="coalBorderColor">@color/coal_accent_27_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_27_sel</item>
         <item name="colorMaterial100">@color/coal_accent_27_sel</item>
         <item name="colorMaterial300">@color/coal_accent_27_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_27</item>
-        <item name="tabRippleColor">@color/coal_accent_27</item>
+        <item name="tabRippleColor">@color/coal_accent_27_soft</item>
     </style>
     <style name="ThemeOverlay.NextClave.CoalAccent28" parent="">
-        <item name="colorPrimary">@color/coal_accent_28</item>
-        <item name="colorAccent">@color/coal_accent_28</item>
-        <item name="coalBorderColor">@color/coal_accent_28</item>
+        <item name="coalAccentColor">@color/coal_accent_28</item>
+        <item name="coalBorderColor">@color/coal_accent_28_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_28_sel</item>
         <item name="colorMaterial100">@color/coal_accent_28_sel</item>
         <item name="colorMaterial300">@color/coal_accent_28_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_28</item>
-        <item name="tabRippleColor">@color/coal_accent_28</item>
+        <item name="tabRippleColor">@color/coal_accent_28_soft</item>
     </style>
     <style name="ThemeOverlay.NextClave.CoalAccent29" parent="">
-        <item name="colorPrimary">@color/coal_accent_29</item>
-        <item name="colorAccent">@color/coal_accent_29</item>
-        <item name="coalBorderColor">@color/coal_accent_29</item>
+        <item name="coalAccentColor">@color/coal_accent_29</item>
+        <item name="coalBorderColor">@color/coal_accent_29_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_29_sel</item>
         <item name="colorMaterial100">@color/coal_accent_29_sel</item>
         <item name="colorMaterial300">@color/coal_accent_29_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_29</item>
-        <item name="tabRippleColor">@color/coal_accent_29</item>
+        <item name="tabRippleColor">@color/coal_accent_29_soft</item>
     </style>
 
 </resources>

@@ -43,13 +43,17 @@ import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.ktx.dp2px
 import io.nekohasekai.sagernet.ktx.getColorAttr
+import io.nekohasekai.sagernet.utils.Theme
 
 import kotlin.math.roundToInt
 
 /**
  * NextClave: palette preference for coal themes. Lets the user pick the
- * exact accent shade used for the card outline (coalBorderColor), selection
- * stripe, tab indicator, switches and other accent-colored details.
+ * exact accent shade for the scoped accent roles: card outline (soft tone),
+ * selection stripe (pastel tone), status captions and the tab indicator
+ * (solid tone). Switches, buttons and dialogs keep the theme colors
+ * (accent precision fix) - the "theme default" swatch ring resolves the
+ * raw theme accent, not the overlay-painted one.
  * 0 = theme default, 1..N = palette entry (ThemeOverlay style applied by
  * Theme.applyCoalAccent on every themed activity/dialog).
  */
@@ -99,7 +103,12 @@ class AccentPalettePreference
             GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(Color.BLACK)
-                setStroke(dp2px(3), context.getColorAttr(android.R.attr.colorPrimary))
+                setStroke(
+                    dp2px(3), Theme.rawStyleColor(
+                        context, android.R.attr.colorPrimary,
+                        context.getColorAttr(android.R.attr.colorPrimary)
+                    )
+                )
             }
         }
 
@@ -151,7 +160,12 @@ class AccentPalettePreference
                 setImageDrawable(GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
                     setColor(Color.BLACK)
-                    setStroke(dp2px(3), context.getColorAttr(android.R.attr.colorPrimary))
+                    setStroke(
+                    dp2px(3), Theme.rawStyleColor(
+                        context, android.R.attr.colorPrimary,
+                        context.getColorAttr(android.R.attr.colorPrimary)
+                    )
+                )
                 })
                 setOnClickListener {
                     persistInt(0)

@@ -163,7 +163,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:textAppearance="?android:attr/textAppearanceSmall"
-                    android:textColor="?colorAccent"
+                    android:textColor="?attr/coalAccentColor"
                     android:textDirection="locale"
                     android:textSize="11sp"
                     tools:text="Protocol" />
@@ -174,7 +174,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
                     android:textAppearance="?android:attr/textAppearanceSmall"
-                    android:textColor="?colorAccent"
+                    android:textColor="?attr/coalAccentColor"
                     android:textDirection="locale"
                     android:textSize="11sp"
                     tools:text="1 ms"

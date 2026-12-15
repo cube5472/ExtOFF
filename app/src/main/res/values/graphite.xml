@@ -5,22 +5,24 @@
         bright material green/red traffic light while keeping the same meaning;
      2) the 31st coal accent overlay ("graphite" sage) so the muted accent
         shows up as a new swatch in the existing coal accent picker and,
-        once selected, tones the StatsBar outline, the FAB border, the glass
-        drawer rim, switches and highlights through the regular coal pipeline. -->
+        once selected, tones the StatsBar outline, the glass drawer rim,
+        the card borders (soft tone), the selection stripe (pastel tone),
+        the status captions and the tab indicator through the regular coal
+        pipeline. Switches and buttons keep the theme colors (accent
+        precision fix). -->
 <resources>
 
     <color name="graphite_ok">#86B29A</color>
     <color name="graphite_bad">#C98B7D</color>
 
     <style name="ThemeOverlay.NextClave.CoalAccent30" parent="">
-        <item name="colorPrimary">@color/coal_accent_30</item>
-        <item name="colorAccent">@color/coal_accent_30</item>
-        <item name="coalBorderColor">@color/coal_accent_30</item>
+        <item name="coalAccentColor">@color/coal_accent_30</item>
+        <item name="coalBorderColor">@color/coal_accent_30_soft</item>
         <item name="selectedColorPrimary">@color/coal_accent_30_sel</item>
         <item name="colorMaterial100">@color/coal_accent_30_sel</item>
         <item name="colorMaterial300">@color/coal_accent_30_soft</item>
         <item name="tabIndicatorColor">@color/coal_accent_30</item>
-        <item name="tabRippleColor">@color/coal_accent_30</item>
+        <item name="tabRippleColor">@color/coal_accent_30_soft</item>
     </style>
 
 </resources>

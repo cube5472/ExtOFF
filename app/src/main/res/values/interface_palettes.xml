@@ -51,14 +51,13 @@
         <item name="fabColorBackground">@color/interface_coffee_bg</item>
     </style>
     <style name="ThemeOverlay.NextClave.InterfaceCoffeeAccent" parent="">
-        <item name="colorPrimary">@color/interface_coffee_accent</item>
-        <item name="colorAccent">@color/interface_coffee_accent</item>
-        <item name="coalBorderColor">@color/interface_coffee_accent</item>
+        <item name="coalAccentColor">@color/interface_coffee_accent</item>
+        <item name="coalBorderColor">@color/interface_coffee_accent_300</item>
         <item name="selectedColorPrimary">@color/interface_coffee_accent_100</item>
         <item name="colorMaterial100">@color/interface_coffee_accent_100</item>
         <item name="colorMaterial300">@color/interface_coffee_accent_300</item>
         <item name="tabIndicatorColor">@color/interface_coffee_accent</item>
-        <item name="tabRippleColor">@color/interface_coffee_accent</item>
+        <item name="tabRippleColor">@color/interface_coffee_accent_300</item>
     </style>
 
     <style name="ThemeOverlay.NextClave.InterfaceMauve" parent="">
@@ -72,14 +71,13 @@
         <item name="fabColorBackground">@color/interface_mauve_bg</item>
     </style>
     <style name="ThemeOverlay.NextClave.InterfaceMauveAccent" parent="">
-        <item name="colorPrimary">@color/interface_mauve_accent</item>
-        <item name="colorAccent">@color/interface_mauve_accent</item>
-        <item name="coalBorderColor">@color/interface_mauve_accent</item>
+        <item name="coalAccentColor">@color/interface_mauve_accent</item>
+        <item name="coalBorderColor">@color/interface_mauve_accent_300</item>
         <item name="selectedColorPrimary">@color/interface_mauve_accent_100</item>
         <item name="colorMaterial100">@color/interface_mauve_accent_100</item>
         <item name="colorMaterial300">@color/interface_mauve_accent_300</item>
         <item name="tabIndicatorColor">@color/interface_mauve_accent</item>
-        <item name="tabRippleColor">@color/interface_mauve_accent</item>
+        <item name="tabRippleColor">@color/interface_mauve_accent_300</item>
     </style>
 
     <style name="ThemeOverlay.NextClave.InterfacePine" parent="">
@@ -93,14 +91,13 @@
         <item name="fabColorBackground">@color/interface_pine_bg</item>
     </style>
     <style name="ThemeOverlay.NextClave.InterfacePineAccent" parent="">
-        <item name="colorPrimary">@color/interface_pine_accent</item>
-        <item name="colorAccent">@color/interface_pine_accent</item>
-        <item name="coalBorderColor">@color/interface_pine_accent</item>
+        <item name="coalAccentColor">@color/interface_pine_accent</item>
+        <item name="coalBorderColor">@color/interface_pine_accent_300</item>
         <item name="selectedColorPrimary">@color/interface_pine_accent_100</item>
         <item name="colorMaterial100">@color/interface_pine_accent_100</item>
         <item name="colorMaterial300">@color/interface_pine_accent_300</item>
         <item name="tabIndicatorColor">@color/interface_pine_accent</item>
-        <item name="tabRippleColor">@color/interface_pine_accent</item>
+        <item name="tabRippleColor">@color/interface_pine_accent_300</item>
     </style>
 
     <style name="ThemeOverlay.NextClave.InterfaceMidnight" parent="">
@@ -114,14 +111,13 @@
         <item name="fabColorBackground">@color/interface_midnight_bg</item>
     </style>
     <style name="ThemeOverlay.NextClave.InterfaceMidnightAccent" parent="">
-        <item name="colorPrimary">@color/interface_midnight_accent</item>
-        <item name="colorAccent">@color/interface_midnight_accent</item>
-        <item name="coalBorderColor">@color/interface_midnight_accent</item>
+        <item name="coalAccentColor">@color/interface_midnight_accent</item>
+        <item name="coalBorderColor">@color/interface_midnight_accent_300</item>
         <item name="selectedColorPrimary">@color/interface_midnight_accent_100</item>
         <item name="colorMaterial100">@color/interface_midnight_accent_100</item>
         <item name="colorMaterial300">@color/interface_midnight_accent_300</item>
         <item name="tabIndicatorColor">@color/interface_midnight_accent</item>
-        <item name="tabRippleColor">@color/interface_midnight_accent</item>
+        <item name="tabRippleColor">@color/interface_midnight_accent_300</item>
     </style>
 
     <!-- ============ NextClave "directional" dark themes ============
@@ -204,14 +200,13 @@
         <item name="statsBarGlowColor">@color/interface_obsidian_glow</item>
     </style>
     <style name="ThemeOverlay.NextClave.InterfaceObsidianAccent" parent="">
-        <item name="colorPrimary">@color/interface_obsidian_accent</item>
-        <item name="colorAccent">@color/interface_obsidian_accent</item>
-        <item name="coalBorderColor">@color/interface_obsidian_accent</item>
+        <item name="coalAccentColor">@color/interface_obsidian_accent</item>
+        <item name="coalBorderColor">@color/interface_obsidian_accent_300</item>
         <item name="selectedColorPrimary">@color/interface_obsidian_accent_100</item>
         <item name="colorMaterial100">@color/interface_obsidian_accent_100</item>
         <item name="colorMaterial300">@color/interface_obsidian_accent_300</item>
         <item name="tabIndicatorColor">@color/interface_obsidian_accent</item>
-        <item name="tabRippleColor">@color/interface_obsidian_accent</item>
+        <item name="tabRippleColor">@color/interface_obsidian_accent_300</item>
     </style>
 
     <style name="ThemeOverlay.NextClave.InterfaceAbyss" parent="">
@@ -228,14 +223,13 @@
         <item name="statsBarGlowColor">@color/interface_abyss_glow</item>
     </style>
     <style name="ThemeOverlay.NextClave.InterfaceAbyssAccent" parent="">
-        <item name="colorPrimary">@color/interface_abyss_accent</item>
-        <item name="colorAccent">@color/interface_abyss_accent</item>
-        <item name="coalBorderColor">@color/interface_abyss_accent</item>
+        <item name="coalAccentColor">@color/interface_abyss_accent</item>
+        <item name="coalBorderColor">@color/interface_abyss_accent_300</item>
         <item name="selectedColorPrimary">@color/interface_abyss_accent_100</item>
         <item name="colorMaterial100">@color/interface_abyss_accent_100</item>
         <item name="colorMaterial300">@color/interface_abyss_accent_300</item>
         <item name="tabIndicatorColor">@color/interface_abyss_accent</item>
-        <item name="tabRippleColor">@color/interface_abyss_accent</item>
+        <item name="tabRippleColor">@color/interface_abyss_accent_300</item>
     </style>
 
     <style name="ThemeOverlay.NextClave.InterfaceEmber" parent="">
@@ -252,14 +246,13 @@
         <item name="statsBarGlowColor">@color/interface_ember_glow</item>
     </style>
     <style name="ThemeOverlay.NextClave.InterfaceEmberAccent" parent="">
-        <item name="colorPrimary">@color/interface_ember_accent</item>
-        <item name="colorAccent">@color/interface_ember_accent</item>
-        <item name="coalBorderColor">@color/interface_ember_accent</item>
+        <item name="coalAccentColor">@color/interface_ember_accent</item>
+        <item name="coalBorderColor">@color/interface_ember_accent_300</item>
         <item name="selectedColorPrimary">@color/interface_ember_accent_100</item>
         <item name="colorMaterial100">@color/interface_ember_accent_100</item>
         <item name="colorMaterial300">@color/interface_ember_accent_300</item>
         <item name="tabIndicatorColor">@color/interface_ember_accent</item>
-        <item name="tabRippleColor">@color/interface_ember_accent</item>
+        <item name="tabRippleColor">@color/interface_ember_accent_300</item>
     </style>
 
     <style name="ThemeOverlay.NextClave.InterfaceMoonstone" parent="">
@@ -276,14 +269,13 @@
         <item name="statsBarGlowColor">@color/interface_moonstone_glow</item>
     </style>
     <style name="ThemeOverlay.NextClave.InterfaceMoonstoneAccent" parent="">
-        <item name="colorPrimary">@color/interface_moonstone_accent</item>
-        <item name="colorAccent">@color/interface_moonstone_accent</item>
-        <item name="coalBorderColor">@color/interface_moonstone_accent</item>
+        <item name="coalAccentColor">@color/interface_moonstone_accent</item>
+        <item name="coalBorderColor">@color/interface_moonstone_accent_300</item>
         <item name="selectedColorPrimary">@color/interface_moonstone_accent_100</item>
         <item name="colorMaterial100">@color/interface_moonstone_accent_100</item>
         <item name="colorMaterial300">@color/interface_moonstone_accent_300</item>
         <item name="tabIndicatorColor">@color/interface_moonstone_accent</item>
-        <item name="tabRippleColor">@color/interface_moonstone_accent</item>
+        <item name="tabRippleColor">@color/interface_moonstone_accent_300</item>
     </style>
 
     <!-- ============ NextClave base state colors ============

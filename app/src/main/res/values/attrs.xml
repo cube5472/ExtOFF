@@ -13,6 +13,14 @@
     <attr name="coalAppBarColor" format="color" />
     <attr name="coalBorderColor" format="color" />
 
+    <!-- NextClave (accent precision): the solid accent of the active coal
+         theme / chosen accent palette, scoped to the elements the accent
+         palette actually promises (status captions, tab indicator).
+         Unlike colorPrimary / colorAccent this attribute never repaints
+         switches, buttons, dialogs or the FAB wholesale. Base themes fall
+         back to ?colorAccent so it resolves everywhere (#0x0 lesson). -->
+    <attr name="coalAccentColor" format="color" />
+
     <!-- NextClave (directional): semantic node-state colors for the latency
          captions and the dead-node warning, plus the bottom panel glow.
          Base values = graphite tones; every directional interface palette

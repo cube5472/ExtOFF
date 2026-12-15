@@ -100,6 +100,23 @@ object Theme {
 
     val coalAccentStyleCount: Int get() = coalAccentStyles.size
 
+    // NextClave (accent precision): resolve a color from the RAW theme
+    // style chain (Theme.getTheme()), bypassing the runtime overlays
+    // applied by Theme.apply(). Preview widgets (theme circle, default
+    // swatch rings) must always show the theme's own colors - resolving
+    // them from the themed context would return whatever the accent /
+    // interface palette overlays painted last.
+    fun rawStyleColor(context: Context, attr: Int, fallback: Int): Int {
+        val typedArray = try {
+            context.obtainStyledAttributes(null, intArrayOf(attr), 0, getTheme())
+        } catch (_: Exception) {
+            return fallback
+        }
+        val color = typedArray.getColor(0, fallback)
+        typedArray.recycle()
+        return color
+    }
+
     fun coalAccentStyleAt(index: Int): Int {
         return coalAccentStyles[index]
     }
@@ -111,7 +128,9 @@ object Theme {
     // directional ones also override the semantic state colors and the
     // bottom panel glow; accent overlays supply the palette's own muted
     // accent and are applied ONLY when the user has not picked an explicit
-    // accent shade - a chosen accent always wins.
+    // accent shade - a chosen accent always wins. Both overlay families
+    // scope their shades to coalAccentColor / borders / selection / tabs
+    // (accent precision fix), so the theme keeps the Material controls.
     // Applied via Theme.applyInterfacePalette, only on dark-only (coal)
     // themes, so light themes are never affected.
     private val interfacePaletteStyles = intArrayOf(
@@ -135,9 +154,15 @@ object Theme {
         R.style.ThemeOverlay_NextClave_InterfaceMoonstoneAccent,
     )
 
-    // NextClave: exact accent shade for coal themes. Overrides colorPrimary /
-    // colorAccent / coalBorderColor (card outline) / selectedColorPrimary /
-    // tab indicator and related tones on top of the already-set coal theme.
+    // NextClave: exact accent shade for coal themes. Scoped to the roles
+    // the accent palette promises: coalAccentColor (status captions),
+    // coalBorderColor (card / panel outlines, soft tone),
+    // selectedColorPrimary + colorMaterial100 (selection stripe, progress,
+    // pastel tone), colorMaterial300 (soft tone), tabIndicatorColor (solid)
+    // and tabRippleColor (soft). colorPrimary / colorAccent are
+    // deliberately NOT overridden since the accent precision fix -
+    // switches, buttons, dialogs and the FAB keep the theme colors, so
+    // picking a palette no longer repaints every single item.
     // Applied only when a coal (dark-only) theme is active.
     fun applyCoalAccent(context: Context) {
         val index = DataStore.coalAccent

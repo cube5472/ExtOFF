@@ -152,8 +152,24 @@ class InterfacePalettePreference
     private fun explicitCoalAccentActive(): Boolean =
         DataStore.coalAccent in 1..Theme.coalAccentStyleCount && Theme.isDarkOnlyTheme()
 
-    private fun currentAccent(): Int =
-        context.getColorAttr(android.R.attr.colorPrimary)
+    // NextClave (accent precision): the explicit accent shade, read RAW
+    // from the palette array. The themed context's colorPrimary no longer
+    // mirrors it: since the precision fix the accent overlays scope their
+    // colors to coalAccentColor and never touch colorPrimary.
+    private fun currentAccent(): Int {
+        val ta = context.resources.obtainTypedArray(R.array.coal_accent_colors)
+        val color = if (DataStore.coalAccent in 1..ta.length()) {
+            ta.getColor(DataStore.coalAccent - 1, 0)
+        } else 0
+        ta.recycle()
+        return color
+    }
+
+    // The theme's own accent from the raw style chain (no runtime overlays).
+    private fun themeAccentRaw(): Int = Theme.rawStyleColor(
+        context, R.attr.coalAccentColor,
+        context.getColorAttr(R.attr.coalAccentColor)
+    )
 
     // Resolves an attribute from the ACTIVE THEME STYLE CHAIN only - the way
     // index 0 actually renders: the interface palette overlays are applied
@@ -171,8 +187,13 @@ class InterfacePalettePreference
     // The accent the UI will really end up with after applying palette
     // paletteIndex (0 = default).
     private fun effectiveAccent(paletteIndex: Int): Int = when {
-        !Theme.isDarkOnlyTheme() || explicitCoalAccentActive() -> currentAccent()
-        paletteIndex == 0 -> coalStyleColor(android.R.attr.colorPrimary, currentAccent())
+        // not a dark-only theme: the accent palette is never applied there,
+        // the UI keeps the raw theme accent
+        !Theme.isDarkOnlyTheme() -> themeAccentRaw()
+        // an explicit coal accent shade wins over every palette accent
+        explicitCoalAccentActive() -> currentAccent()
+        // default row: the coal theme's own accent (raw style chain)
+        paletteIndex == 0 -> coalStyleColor(R.attr.coalAccentColor, themeAccentRaw())
         else -> ResourcesCompat.getColor(
             context.resources, rows[paletteIndex - 1].accentRes, null
         )
@@ -235,7 +256,12 @@ class InterfacePalettePreference
             setImageDrawable(GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(Color.BLACK)
-                setStroke(dp2px(2), context.getColorAttr(android.R.attr.colorPrimary))
+                setStroke(
+                    dp2px(2), Theme.rawStyleColor(
+                        context, android.R.attr.colorPrimary,
+                        context.getColorAttr(android.R.attr.colorPrimary)
+                    )
+                )
             })
         }
     }

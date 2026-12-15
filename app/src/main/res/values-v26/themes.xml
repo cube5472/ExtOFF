@@ -41,6 +41,10 @@
         <item name="coalAppBarColor">?colorPrimary</item>
         <item name="coalBorderColor">@android:color/transparent</item>
 
+        <!-- NextClave (accent precision): scoped accent fallback, v26 copy
+             of Theme.SagerNet must repeat it (buckets do not merge). -->
+        <item name="coalAccentColor">?colorAccent</item>
+
         <!-- NextClave: glass menu popups unified with the glass drawer.
              v26 copy of Theme.SagerNet MUST repeat these: resource config
              buckets do not merge styles, so on Android 8+ THIS file is the

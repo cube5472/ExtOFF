@@ -47,6 +47,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.ktx.dp2px
 import io.nekohasekai.sagernet.ktx.getColorAttr
+import io.nekohasekai.sagernet.utils.Theme
 import kotlin.math.roundToInt
 
 @SuppressLint("RestrictedApi")
@@ -70,8 +71,16 @@ class ColorPickerPreference
 
         if (!inited) {
             inited = true
-
-            var color = context.getColorAttr(android.R.attr.colorPrimary)
+            // NextClave (accent precision): the theme circle must show the
+            // THEME's own color. The themed context resolves AFTER the
+            // runtime overlays were applied, so before the fix this circle
+            // drifted to the chosen accent palette color and all three
+            // palette rows showed the same dot. Resolve from the raw theme
+            // style chain instead.
+            var color = Theme.rawStyleColor(
+                context, android.R.attr.colorPrimary,
+                context.getColorAttr(android.R.attr.colorPrimary)
+            )
             if (color == ContextCompat.getColor(context, R.color.white)) {
                 color = ContextCompat.getColor(context, R.color.material_light_black)
             }
