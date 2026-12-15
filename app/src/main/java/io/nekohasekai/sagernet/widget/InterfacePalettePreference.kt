@@ -42,16 +42,29 @@ import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.ktx.dp2px
 import io.nekohasekai.sagernet.ktx.getColorAttr
+import io.nekohasekai.sagernet.utils.Theme
 
 /**
  * NextClave: interface palette preference. Lets the user layer one of the
  * calm dark palettes (Coffee, Dusty rose, Pine, Midnight) and the four
  * directional dark themes (Obsidian, Abyss, Ember, Moonstone) over the
  * active coal theme: the palette repaints the surfaces (window background,
- * cards, app bar, navigation bar, item shapes) and — when no explicit accent
- * shade is selected — supplies its own muted accent. 0 = standard coal
+ * cards, app bar, navigation bar, item shapes) and - when no explicit accent
+ * shade is selected - supplies its own muted accent. 0 = standard coal
  * surfaces. Applied by Theme.applyInterfacePalette on every themed
  * activity/dialog, only while a dark-only (coal) theme is active.
+ *
+ * Accuracy rules for the preview swatches - they must show what the
+ * selection WILL render, never a static design token:
+ *  - every circle is resolved from the same resource the applied overlay
+ *    sets: [background] [surface] [card shape] [state ok] [state fail]
+ *    [accent];
+ *  - the accent circle shows the EFFECTIVE accent: while an explicit coal
+ *    accent shade is chosen, Theme.applyInterfacePalette skips the palette
+ *    accent overlay and the shade stays - the preview reflects that instead
+ *    of advertising the palette's own accent;
+ *  - on themes that are not dark-only the palette is not applied at all,
+ *    and every row then honestly shows the current, unchanged look.
  */
 @SuppressLint("RestrictedApi")
 class InterfacePalettePreference
@@ -65,55 +78,154 @@ class InterfacePalettePreference
     context, attrs, defStyle
 ) {
 
-    private class Row(val nameRes: Int, val accentRes: Int, val tones: IntArray)
+    // One Row per palette; every field is a resource the applied overlay
+    // actually sets (values/interface_palettes.xml), so the preview can not
+    // drift from the real colors anymore. Non-directional palettes do not
+    // override the state colors - they keep the graphite base values
+    // (ThemeOverlay.NextClave.StateColorsBase), encoded here as null.
+    private class Row(
+        val nameRes: Int,
+        val bgRes: Int,
+        val surfaceRes: Int,
+        val shapeRes: Int,
+        val accentRes: Int,
+        val okRes: Int?,
+        val failRes: Int?,
+    )
 
-    companion object {
-        // Palette identity tones (dark -> light), shown as preview swatches;
-        // these are fixed design tokens, not theme-dependent resources.
-        private val COFFEE_TONES = intArrayOf(
-            0xFF20140F.toInt(), 0xFF4A3026.toInt(), 0xFF8A6454.toInt(),
-            0xFFD1B5A6.toInt(), 0xFFF7EAE1.toInt(),
+    private val rows = listOf(
+        Row(
+            R.string.interface_palette_coffee,
+            R.color.interface_coffee_bg, R.color.interface_coffee_surface,
+            R.color.interface_coffee_shape, R.color.interface_coffee_accent,
+            null, null
+        ),
+        Row(
+            R.string.interface_palette_mauve,
+            R.color.interface_mauve_bg, R.color.interface_mauve_surface,
+            R.color.interface_mauve_shape, R.color.interface_mauve_accent,
+            null, null
+        ),
+        Row(
+            R.string.interface_palette_pine,
+            R.color.interface_pine_bg, R.color.interface_pine_surface,
+            R.color.interface_pine_shape, R.color.interface_pine_accent,
+            null, null
+        ),
+        Row(
+            R.string.interface_palette_midnight,
+            R.color.interface_midnight_bg, R.color.interface_midnight_surface,
+            R.color.interface_midnight_shape, R.color.interface_midnight_accent,
+            null, null
+        ),
+        Row(
+            R.string.interface_palette_obsidian,
+            R.color.interface_obsidian_bg, R.color.interface_obsidian_surface,
+            R.color.interface_obsidian_shape, R.color.interface_obsidian_accent,
+            R.color.interface_obsidian_state_ok, R.color.interface_obsidian_state_fail
+        ),
+        Row(
+            R.string.interface_palette_abyss,
+            R.color.interface_abyss_bg, R.color.interface_abyss_surface,
+            R.color.interface_abyss_shape, R.color.interface_abyss_accent,
+            R.color.interface_abyss_state_ok, R.color.interface_abyss_state_fail
+        ),
+        Row(
+            R.string.interface_palette_ember,
+            R.color.interface_ember_bg, R.color.interface_ember_surface,
+            R.color.interface_ember_shape, R.color.interface_ember_accent,
+            R.color.interface_ember_state_ok, R.color.interface_ember_state_fail
+        ),
+        Row(
+            R.string.interface_palette_moonstone,
+            R.color.interface_moonstone_bg, R.color.interface_moonstone_surface,
+            R.color.interface_moonstone_shape, R.color.interface_moonstone_accent,
+            R.color.interface_moonstone_state_ok, R.color.interface_moonstone_state_fail
+        ),
+    )
+
+    // ============ accuracy helpers ============
+
+    // Explicit coal accent shade chosen: Theme.applyCoalAccent wins over
+    // every palette accent overlay (applyInterfacePalette skips its accent
+    // overlay while coalAccent >= 1, on dark-only themes only).
+    private fun explicitCoalAccentActive(): Boolean =
+        DataStore.coalAccent in 1..Theme.coalAccentStyleCount && Theme.isDarkOnlyTheme()
+
+    private fun currentAccent(): Int =
+        context.getColorAttr(android.R.attr.colorPrimary)
+
+    // Resolves an attribute from the ACTIVE THEME STYLE CHAIN only - the way
+    // index 0 actually renders: the interface palette overlays are applied
+    // at runtime with Theme.applyStyle and are not part of that chain, so
+    // this sees the coal theme underneath, palette-free.
+    private fun coalStyleColor(attr: Int, fallback: Int): Int {
+        val typedArray = context.obtainStyledAttributes(
+            null, intArrayOf(attr), 0, Theme.getTheme()
         )
-        private val MAUVE_TONES = intArrayOf(
-            0xFF3E3239.toInt(), 0xFF6B5560.toInt(), 0xFF9E8189.toInt(),
-            0xFFC7A9A3.toInt(), 0xFFE8D2C4.toInt(), 0xFFF7EFE7.toInt(),
-        )
-        private val PINE_TONES = intArrayOf(
-            0xFF051F20.toInt(), 0xFF0B2B26.toInt(), 0xFF163832.toInt(),
-            0xFF235347.toInt(), 0xFF8EB69B.toInt(), 0xFFDAF1DE.toInt(),
-        )
-        private val MIDNIGHT_TONES = intArrayOf(
-            0xFF06141B.toInt(), 0xFF11212D.toInt(), 0xFF253745.toInt(),
-            0xFF4A5C6A.toInt(), 0xFF9BA8AB.toInt(), 0xFFCCD0CF.toInt(),
-        )
-        private val OBSIDIAN_TONES = intArrayOf(
-            0xFF05070B.toInt(), 0xFF0E141B.toInt(), 0xFF1B2733.toInt(),
-            0xFF86B29A.toInt(), 0xFFC6A66B.toInt(), 0xFFC98B7D.toInt(),
-        )
-        private val ABYSS_TONES = intArrayOf(
-            0xFF060B12.toInt(), 0xFF0B1420.toInt(), 0xFF16283A.toInt(),
-            0xFF6FB3A2.toInt(), 0xFFC0A57B.toInt(), 0xFFC98B7D.toInt(),
-        )
-        private val EMBER_TONES = intArrayOf(
-            0xFF0C0F13.toInt(), 0xFF12171D.toInt(), 0xFF1E2530.toInt(),
-            0xFFD4A574.toInt(), 0xFFC6A66B.toInt(), 0xFFB96F5F.toInt(),
-        )
-        private val MOONSTONE_TONES = intArrayOf(
-            0xFF0A0C0F.toInt(), 0xFF101318.toInt(), 0xFF1A212B.toInt(),
-            0xFFE6EAEE.toInt(), 0xFFA8967F.toInt(), 0xFFA8837B.toInt(),
+        val color = typedArray.getColor(0, fallback)
+        typedArray.recycle()
+        return color
+    }
+
+    // The accent the UI will really end up with after applying palette
+    // paletteIndex (0 = default).
+    private fun effectiveAccent(paletteIndex: Int): Int = when {
+        !Theme.isDarkOnlyTheme() || explicitCoalAccentActive() -> currentAccent()
+        paletteIndex == 0 -> coalStyleColor(android.R.attr.colorPrimary, currentAccent())
+        else -> ResourcesCompat.getColor(
+            context.resources, rows[paletteIndex - 1].accentRes, null
         )
     }
 
-    private val rows = listOf(
-        Row(R.string.interface_palette_coffee, R.color.interface_coffee_accent, COFFEE_TONES),
-        Row(R.string.interface_palette_mauve, R.color.interface_mauve_accent, MAUVE_TONES),
-        Row(R.string.interface_palette_pine, R.color.interface_pine_accent, PINE_TONES),
-        Row(R.string.interface_palette_midnight, R.color.interface_midnight_accent, MIDNIGHT_TONES),
-        Row(R.string.interface_palette_obsidian, R.color.interface_obsidian_accent, OBSIDIAN_TONES),
-        Row(R.string.interface_palette_abyss, R.color.interface_abyss_accent, ABYSS_TONES),
-        Row(R.string.interface_palette_ember, R.color.interface_ember_accent, EMBER_TONES),
-        Row(R.string.interface_palette_moonstone, R.color.interface_moonstone_accent, MOONSTONE_TONES),
-    )
+    // What index 0 ("standard coal surfaces") really looks like right now:
+    // the coal theme's own surfaces, the graphite base state colors
+    // (ThemeOverlay.NextClave.StateColorsBase is always applied) and the
+    // effective accent.
+    private fun defaultRowColors(): IntArray {
+        val background = coalStyleColor(android.R.attr.colorBackground, 0xFF14181D.toInt())
+        val surface = coalStyleColor(
+            com.google.android.material.R.attr.colorSurface, background
+        )
+        val shape = coalStyleColor(
+            com.google.android.material.R.attr.itemShapeFillColor, surface
+        )
+        return intArrayOf(
+            background,
+            surface,
+            shape,
+            ResourcesCompat.getColor(
+                context.resources, R.color.interface_graphite_state_ok, null
+            ),
+            ResourcesCompat.getColor(
+                context.resources, R.color.interface_graphite_state_fail, null
+            ),
+            effectiveAccent(0),
+        )
+    }
+
+    // What paletteIndex really looks like on the active coal theme: the same
+    // color resources its overlay sets, plus the effective accent.
+    private fun paletteRowColors(paletteIndex: Int): IntArray {
+        val row = rows[paletteIndex - 1]
+        fun color(res: Int): Int = ResourcesCompat.getColor(context.resources, res, null)
+        return intArrayOf(
+            color(row.bgRes),
+            color(row.surfaceRes),
+            color(row.shapeRes),
+            color(row.okRes ?: R.color.interface_graphite_state_ok),
+            color(row.failRes ?: R.color.interface_graphite_state_fail),
+            effectiveAccent(paletteIndex),
+        )
+    }
+
+    // On themes that are not dark-only the palette is not applied at all -
+    // every row then shows the unchanged current look, exactly as picking
+    // it would behave.
+    private fun previewColors(paletteIndex: Int): IntArray = when {
+        paletteIndex == 0 || !Theme.isDarkOnlyTheme() -> defaultRowColors()
+        else -> paletteRowColors(paletteIndex)
+    }
 
     private fun defaultSwatch(): ImageView {
         // mirrors the accent palette "theme default" swatch:
@@ -135,10 +247,12 @@ class InterfacePalettePreference
         widgetFrame.removeAllViews()
 
         val index = DataStore.interfacePalette
-        val drawable = if (index in 1..rows.size) {
-            val color = ResourcesCompat.getColor(
-                context.resources, rows[index - 1].accentRes, null
-            )
+        // The dot shows the accent the selection will really produce: the
+        // palette's own accent only while no explicit coal accent shade
+        // wins; on themes that are not dark-only nothing is applied, so the
+        // default swatch is shown.
+        val drawable = if (Theme.isDarkOnlyTheme() && index in 1..rows.size) {
+            val color = effectiveAccent(index)
             ResourcesCompat.getDrawable(
                 context.resources,
                 R.drawable.ic_baseline_fiber_manual_record_24,
@@ -230,32 +344,37 @@ class InterfacePalettePreference
             )
         }
 
-        // "standard coal surfaces" row — mirrors the accent palette default
-        val defaultSwatch = defaultSwatch()
-        defaultSwatch.setOnClickListener {
-            persistInt(0)
-            dialog.dismiss()
-            callChangeListener(0)
-        }
+        // index 0 row: what "standard coal surfaces" actually renders right
+        // now, with the same six-circle semantics as every palette row.
         container.addView(
             paletteColumn(
                 context.getString(R.string.interface_palette_default),
-                listOf(defaultSwatch)
+                previewColors(0).map { color ->
+                    swatchView(color).apply {
+                        setOnClickListener {
+                            persistInt(0)
+                            dialog.dismiss()
+                            callChangeListener(0)
+                        }
+                    }
+                }
             )
         )
 
         rows.forEachIndexed { rowIndex, row ->
-            val swatches = row.tones.map { color ->
-                swatchView(color).apply {
-                    setOnClickListener {
-                        persistInt(rowIndex + 1)
-                        dialog.dismiss()
-                        callChangeListener(rowIndex + 1)
-                    }
-                }
-            }
             container.addView(
-                paletteColumn(context.getString(row.nameRes), swatches)
+                paletteColumn(
+                    context.getString(row.nameRes),
+                    previewColors(rowIndex + 1).map { color ->
+                        swatchView(color).apply {
+                            setOnClickListener {
+                                persistInt(rowIndex + 1)
+                                dialog.dismiss()
+                                callChangeListener(rowIndex + 1)
+                            }
+                        }
+                    }
+                )
             )
         }
 
