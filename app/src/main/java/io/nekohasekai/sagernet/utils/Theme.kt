@@ -104,11 +104,14 @@ object Theme {
         return coalAccentStyles[index]
     }
 
-    // NextClave: interface palettes (Coffee / Dusty rose / Pine / Midnight).
-    // Surface overlays repaint the coal surfaces (window background, cards,
-    // app bar, navigation bar, item shapes); accent overlays supply the
-    // palette's own muted accent and are applied ONLY when the user has not
-    // picked an explicit accent shade - a chosen accent always wins.
+    // NextClave: interface palettes (Coffee / Dusty rose / Pine / Midnight)
+    // plus the four directional dark themes (Obsidian / Abyss / Ember /
+    // Moonstone). Surface overlays repaint the coal surfaces (window
+    // background, cards, app bar, navigation bar, item shapes) and the
+    // directional ones also override the semantic state colors and the
+    // bottom panel glow; accent overlays supply the palette's own muted
+    // accent and are applied ONLY when the user has not picked an explicit
+    // accent shade - a chosen accent always wins.
     // Applied via Theme.applyInterfacePalette, only on dark-only (coal)
     // themes, so light themes are never affected.
     private val interfacePaletteStyles = intArrayOf(
@@ -116,12 +119,20 @@ object Theme {
         R.style.ThemeOverlay_NextClave_InterfaceMauve,
         R.style.ThemeOverlay_NextClave_InterfacePine,
         R.style.ThemeOverlay_NextClave_InterfaceMidnight,
+        R.style.ThemeOverlay_NextClave_InterfaceObsidian,
+        R.style.ThemeOverlay_NextClave_InterfaceAbyss,
+        R.style.ThemeOverlay_NextClave_InterfaceEmber,
+        R.style.ThemeOverlay_NextClave_InterfaceMoonstone,
     )
     private val interfacePaletteAccentStyles = intArrayOf(
         R.style.ThemeOverlay_NextClave_InterfaceCoffeeAccent,
         R.style.ThemeOverlay_NextClave_InterfaceMauveAccent,
         R.style.ThemeOverlay_NextClave_InterfacePineAccent,
         R.style.ThemeOverlay_NextClave_InterfaceMidnightAccent,
+        R.style.ThemeOverlay_NextClave_InterfaceObsidianAccent,
+        R.style.ThemeOverlay_NextClave_InterfaceAbyssAccent,
+        R.style.ThemeOverlay_NextClave_InterfaceEmberAccent,
+        R.style.ThemeOverlay_NextClave_InterfaceMoonstoneAccent,
     )
 
     // NextClave: exact accent shade for coal themes. Overrides colorPrimary /

@@ -45,12 +45,13 @@ import io.nekohasekai.sagernet.ktx.getColorAttr
 
 /**
  * NextClave: interface palette preference. Lets the user layer one of the
- * calm dark palettes (Coffee, Dusty rose, Pine, Midnight) over the active
- * coal theme: the palette repaints the surfaces (window background, cards,
- * app bar, navigation bar, item shapes) and — when no explicit accent shade
- * is selected — supplies its own muted accent. 0 = standard coal surfaces.
- * Applied by Theme.applyInterfacePalette on every themed activity/dialog,
- * only while a dark-only (coal) theme is active.
+ * calm dark palettes (Coffee, Dusty rose, Pine, Midnight) and the four
+ * directional dark themes (Obsidian, Abyss, Ember, Moonstone) over the
+ * active coal theme: the palette repaints the surfaces (window background,
+ * cards, app bar, navigation bar, item shapes) and — when no explicit accent
+ * shade is selected — supplies its own muted accent. 0 = standard coal
+ * surfaces. Applied by Theme.applyInterfacePalette on every themed
+ * activity/dialog, only while a dark-only (coal) theme is active.
  */
 @SuppressLint("RestrictedApi")
 class InterfacePalettePreference
@@ -85,6 +86,22 @@ class InterfacePalettePreference
             0xFF06141B.toInt(), 0xFF11212D.toInt(), 0xFF253745.toInt(),
             0xFF4A5C6A.toInt(), 0xFF9BA8AB.toInt(), 0xFFCCD0CF.toInt(),
         )
+        private val OBSIDIAN_TONES = intArrayOf(
+            0xFF05070B.toInt(), 0xFF0E141B.toInt(), 0xFF1B2733.toInt(),
+            0xFF86B29A.toInt(), 0xFFC6A66B.toInt(), 0xFFC98B7D.toInt(),
+        )
+        private val ABYSS_TONES = intArrayOf(
+            0xFF060B12.toInt(), 0xFF0B1420.toInt(), 0xFF16283A.toInt(),
+            0xFF6FB3A2.toInt(), 0xFFC0A57B.toInt(), 0xFFC98B7D.toInt(),
+        )
+        private val EMBER_TONES = intArrayOf(
+            0xFF0C0F13.toInt(), 0xFF12171D.toInt(), 0xFF1E2530.toInt(),
+            0xFFD4A574.toInt(), 0xFFC6A66B.toInt(), 0xFFB96F5F.toInt(),
+        )
+        private val MOONSTONE_TONES = intArrayOf(
+            0xFF0A0C0F.toInt(), 0xFF101318.toInt(), 0xFF1A212B.toInt(),
+            0xFFE6EAEE.toInt(), 0xFFA8967F.toInt(), 0xFFA8837B.toInt(),
+        )
     }
 
     private val rows = listOf(
@@ -92,6 +109,10 @@ class InterfacePalettePreference
         Row(R.string.interface_palette_mauve, R.color.interface_mauve_accent, MAUVE_TONES),
         Row(R.string.interface_palette_pine, R.color.interface_pine_accent, PINE_TONES),
         Row(R.string.interface_palette_midnight, R.color.interface_midnight_accent, MIDNIGHT_TONES),
+        Row(R.string.interface_palette_obsidian, R.color.interface_obsidian_accent, OBSIDIAN_TONES),
+        Row(R.string.interface_palette_abyss, R.color.interface_abyss_accent, ABYSS_TONES),
+        Row(R.string.interface_palette_ember, R.color.interface_ember_accent, EMBER_TONES),
+        Row(R.string.interface_palette_moonstone, R.color.interface_moonstone_accent, MOONSTONE_TONES),
     )
 
     private fun defaultSwatch(): ImageView {

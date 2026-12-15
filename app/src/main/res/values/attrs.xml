@@ -12,4 +12,14 @@
     <attr name="whiteOrTextPrimary" format="color" />
     <attr name="coalAppBarColor" format="color" />
     <attr name="coalBorderColor" format="color" />
+
+    <!-- NextClave (directional): semantic node-state colors for the latency
+         captions and the dead-node warning, plus the bottom panel glow.
+         Base values = graphite tones; every directional interface palette
+         (InterfaceObsidian / InterfaceAbyss / InterfaceEmber /
+         InterfaceMoonstone) overrides them, so captions and the connection
+         panel always follow the selected theme. -->
+    <attr name="stateOkColor" format="color" />
+    <attr name="stateFailColor" format="color" />
+    <attr name="statsBarGlowColor" format="color" />
 </resources>

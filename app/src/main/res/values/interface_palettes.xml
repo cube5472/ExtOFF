@@ -123,4 +123,166 @@
         <item name="tabIndicatorColor">@color/interface_midnight_accent</item>
         <item name="tabRippleColor">@color/interface_midnight_accent</item>
     </style>
+
+    <!-- ============ NextClave "directional" dark themes ============
+         Four signature dark directions layered over the coal themes with the
+         same surface/accent recipe as the palettes above, plus per-theme
+         semantic state colors (stateOkColor / stateFailColor) and a bottom
+         panel glow (statsBarGlowColor) that StatsBar breathes while the VPN
+         is connected. The structure of every screen is untouched - only
+         tones, light and movement change. No top panel, no new bars. -->
+
+    <!-- "Obsidian" — volcanic glass: near-black screen, thin light glass rim,
+         a quiet state-colored aurora breathing behind the connection panel
+         and a 2% grain that removes the plastic feel of pure black.
+         ok sage / mid ochre / fail dusty terracotta. -->
+    <color name="interface_obsidian_bg">#05070B</color>
+    <color name="interface_obsidian_surface">#0E141B</color>
+    <color name="interface_obsidian_shape">#131C25</color>
+    <color name="interface_obsidian_accent">#86B29A</color>
+    <color name="interface_obsidian_accent_100">#DCE9E1</color>
+    <color name="interface_obsidian_accent_300">#ABCFBB</color>
+    <color name="interface_obsidian_state_ok">#86B29A</color>
+    <color name="interface_obsidian_state_fail">#C98B7D</color>
+    <color name="interface_obsidian_glow">#86B29A</color>
+
+    <!-- "Abyss" — ocean depth: blue-black gradient surfaces, barely visible
+         light pillars drifting on the window backdrop, the profile list
+         rises from the depth when the node connects.
+         ok sea / mid brass / fail coral. -->
+    <color name="interface_abyss_bg">#060B12</color>
+    <color name="interface_abyss_surface">#0B1420</color>
+    <color name="interface_abyss_shape">#0F1B29</color>
+    <color name="interface_abyss_accent">#6FB3A2</color>
+    <color name="interface_abyss_accent_100">#DCEBE6</color>
+    <color name="interface_abyss_accent_300">#A3CCC0</color>
+    <color name="interface_abyss_state_ok">#6FB3A2</color>
+    <color name="interface_abyss_state_fail">#C98B7D</color>
+    <color name="interface_abyss_glow">#6FB3A2</color>
+
+    <!-- "Ember" — the direct evolution of graphite: the same #0C0F13 base,
+         but the "on" semantics glow warm amber instead of cold sage.
+         A warm halo breathes under the connection panel and three sparks
+         rise over the FAB at the moment the handshake completes.
+         ok amber / mid ochre / fail deep terracotta. -->
+    <color name="interface_ember_bg">#0C0F13</color>
+    <color name="interface_ember_surface">#12171D</color>
+    <color name="interface_ember_shape">#171E26</color>
+    <color name="interface_ember_accent">#D4A574</color>
+    <color name="interface_ember_accent_100">#F1E2CE</color>
+    <color name="interface_ember_accent_300">#E2C39C</color>
+    <color name="interface_ember_state_ok">#D4A574</color>
+    <color name="interface_ember_state_fail">#B96F5F</color>
+    <color name="interface_ember_glow">#D4A574</color>
+
+    <!-- "Moonstone" — monochrome discipline: steel-grey tones only, and one
+         single color of meaning. Without an explicit accent shade the accent
+         below stays neutral steel; picking any coal accent (sage, steel,
+         amethyst...) recolors exactly that meaning. Rows develop blur→sharp.
+         ok steel silver / mid muted brass / fail muted clay. -->
+    <color name="interface_moonstone_bg">#0A0C0F</color>
+    <color name="interface_moonstone_surface">#101318</color>
+    <color name="interface_moonstone_shape">#151A21</color>
+    <color name="interface_moonstone_accent">#9FB0BE</color>
+    <color name="interface_moonstone_accent_100">#E6EAEE</color>
+    <color name="interface_moonstone_accent_300">#C3CDD5</color>
+    <color name="interface_moonstone_state_ok">#BFC9D1</color>
+    <color name="interface_moonstone_state_fail">#A8837B</color>
+    <color name="interface_moonstone_glow">#9FB0BE</color>
+
+    <style name="ThemeOverlay.NextClave.InterfaceObsidian" parent="">
+        <item name="android:windowBackground">@color/interface_obsidian_bg</item>
+        <item name="android:colorBackground">@color/interface_obsidian_bg</item>
+        <item name="android:navigationBarColor">@color/interface_obsidian_bg</item>
+        <item name="colorPrimaryDark">@color/interface_obsidian_bg</item>
+        <item name="colorSurface">@color/interface_obsidian_surface</item>
+        <item name="coalAppBarColor">@color/interface_obsidian_bg</item>
+        <item name="itemShapeFillColor">@color/interface_obsidian_shape</item>
+        <item name="fabColorBackground">@color/interface_obsidian_bg</item>
+        <item name="stateOkColor">@color/interface_obsidian_state_ok</item>
+        <item name="stateFailColor">@color/interface_obsidian_state_fail</item>
+        <item name="statsBarGlowColor">@color/interface_obsidian_glow</item>
+    </style>
+    <style name="ThemeOverlay.NextClave.InterfaceObsidianAccent" parent="">
+        <item name="colorPrimary">@color/interface_obsidian_accent</item>
+        <item name="colorAccent">@color/interface_obsidian_accent</item>
+        <item name="coalBorderColor">@color/interface_obsidian_accent</item>
+        <item name="selectedColorPrimary">@color/interface_obsidian_accent_100</item>
+        <item name="colorMaterial100">@color/interface_obsidian_accent_100</item>
+        <item name="colorMaterial300">@color/interface_obsidian_accent_300</item>
+        <item name="tabIndicatorColor">@color/interface_obsidian_accent</item>
+        <item name="tabRippleColor">@color/interface_obsidian_accent</item>
+    </style>
+
+    <style name="ThemeOverlay.NextClave.InterfaceAbyss" parent="">
+        <item name="android:windowBackground">@color/interface_abyss_bg</item>
+        <item name="android:colorBackground">@color/interface_abyss_bg</item>
+        <item name="android:navigationBarColor">@color/interface_abyss_bg</item>
+        <item name="colorPrimaryDark">@color/interface_abyss_bg</item>
+        <item name="colorSurface">@color/interface_abyss_surface</item>
+        <item name="coalAppBarColor">@color/interface_abyss_bg</item>
+        <item name="itemShapeFillColor">@color/interface_abyss_shape</item>
+        <item name="fabColorBackground">@color/interface_abyss_bg</item>
+        <item name="stateOkColor">@color/interface_abyss_state_ok</item>
+        <item name="stateFailColor">@color/interface_abyss_state_fail</item>
+        <item name="statsBarGlowColor">@color/interface_abyss_glow</item>
+    </style>
+    <style name="ThemeOverlay.NextClave.InterfaceAbyssAccent" parent="">
+        <item name="colorPrimary">@color/interface_abyss_accent</item>
+        <item name="colorAccent">@color/interface_abyss_accent</item>
+        <item name="coalBorderColor">@color/interface_abyss_accent</item>
+        <item name="selectedColorPrimary">@color/interface_abyss_accent_100</item>
+        <item name="colorMaterial100">@color/interface_abyss_accent_100</item>
+        <item name="colorMaterial300">@color/interface_abyss_accent_300</item>
+        <item name="tabIndicatorColor">@color/interface_abyss_accent</item>
+        <item name="tabRippleColor">@color/interface_abyss_accent</item>
+    </style>
+
+    <style name="ThemeOverlay.NextClave.InterfaceEmber" parent="">
+        <item name="android:windowBackground">@color/interface_ember_bg</item>
+        <item name="android:colorBackground">@color/interface_ember_bg</item>
+        <item name="android:navigationBarColor">@color/interface_ember_bg</item>
+        <item name="colorPrimaryDark">@color/interface_ember_bg</item>
+        <item name="colorSurface">@color/interface_ember_surface</item>
+        <item name="coalAppBarColor">@color/interface_ember_bg</item>
+        <item name="itemShapeFillColor">@color/interface_ember_shape</item>
+        <item name="fabColorBackground">@color/interface_ember_bg</item>
+        <item name="stateOkColor">@color/interface_ember_state_ok</item>
+        <item name="stateFailColor">@color/interface_ember_state_fail</item>
+        <item name="statsBarGlowColor">@color/interface_ember_glow</item>
+    </style>
+    <style name="ThemeOverlay.NextClave.InterfaceEmberAccent" parent="">
+        <item name="colorPrimary">@color/interface_ember_accent</item>
+        <item name="colorAccent">@color/interface_ember_accent</item>
+        <item name="coalBorderColor">@color/interface_ember_accent</item>
+        <item name="selectedColorPrimary">@color/interface_ember_accent_100</item>
+        <item name="colorMaterial100">@color/interface_ember_accent_100</item>
+        <item name="colorMaterial300">@color/interface_ember_accent_300</item>
+        <item name="tabIndicatorColor">@color/interface_ember_accent</item>
+        <item name="tabRippleColor">@color/interface_ember_accent</item>
+    </style>
+
+    <style name="ThemeOverlay.NextClave.InterfaceMoonstone" parent="">
+        <item name="android:windowBackground">@color/interface_moonstone_bg</item>
+        <item name="android:colorBackground">@color/interface_moonstone_bg</item>
+        <item name="android:navigationBarColor">@color/interface_moonstone_bg</item>
+        <item name="colorPrimaryDark">@color/interface_moonstone_bg</item>
+        <item name="colorSurface">@color/interface_moonstone_surface</item>
+        <item name="coalAppBarColor">@color/interface_moonstone_bg</item>
+        <item name="itemShapeFillColor">@color/interface_moonstone_shape</item>
+        <item name="fabColorBackground">@color/interface_moonstone_bg</item>
+        <item name="stateOkColor">@color/interface_moonstone_state_ok</item>
+        <item name="stateFailColor">@color/interface_moonstone_state_fail</item>
+        <item name="statsBarGlowColor">@color/interface_moonstone_glow</item>
+    </style>
+    <style name="ThemeOverlay.NextClave.InterfaceMoonstoneAccent" parent="">
+        <item name="colorPrimary">@color/interface_moonstone_accent</item>
+        <item name="colorAccent">@color/interface_moonstone_accent</item>
+        <item name="coalBorderColor">@color/interface_moonstone_accent</item>
+        <item name="selectedColorPrimary">@color/interface_moonstone_accent_100</item>
+        <item name="colorMaterial100">@color/interface_moonstone_accent_100</item>
+        <item name="colorMaterial300">@color/interface_moonstone_accent_300</item>
+        <item name="tabIndicatorColor">@color/interface_moonstone_accent</item>
+        <item name="tabRippleColor">@color/interface_moonstone_accent</item>
+    </style>
 </resources>

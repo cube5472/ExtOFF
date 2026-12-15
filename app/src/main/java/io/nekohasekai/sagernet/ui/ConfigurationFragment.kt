@@ -133,6 +133,18 @@ class ConfigurationFragment @JvmOverloads constructor(
         }
     }
 
+    // NextClave (directional): «Бездна» rises the profile list of the page
+    // the user is looking at from the depth, «Лунный камень» develops it
+    // blur→sharp. Called by MainActivity the moment the node actually
+    // connects; a no-op for every other palette and before the pager exists.
+    fun revealConnectedList(blur: Boolean) {
+        if (!::adapter.isInitialized || !::groupPager.isInitialized) return
+        val page = adapter.groupList.getOrNull(groupPager.currentItem) ?: return
+        val fragment = adapter.groupFragments[page.id] ?: return
+        val list = fragment.listOrNull ?: return
+        if (blur) list.moonstoneReveal() else list.abyssRise()
+    }
+
     val updateSelectedCallback = object : ViewPager2.OnPageChangeCallback() {
         override fun onPageScrolled(
             position: Int, positionOffset: Float, positionOffsetPixels: Int
@@ -1278,6 +1290,11 @@ class ConfigurationFragment @JvmOverloads constructor(
         lateinit var layoutManager: LinearLayoutManager
         lateinit var configurationListView: RecyclerView
 
+        // NextClave (directional): safe accessor for the connect cascade —
+        // a lateinit visibility check is only valid in the owning class.
+        val listOrNull: RecyclerView?
+            get() = if (::configurationListView.isInitialized) configurationListView else null
+
         val parent get() = parentFragment as? ConfigurationFragment
         fun requirePrent() = requireParentFragment() as ConfigurationFragment
 
@@ -2239,17 +2256,22 @@ class ConfigurationFragment @JvmOverloads constructor(
                     }
                     proxyEntity.status == 1 -> {
                         profileStatus.text = getString(R.string.available, proxyEntity.ping)
-                        // NextClave (graphite): muted sage instead of the bright
-                        // material green; the tint glides over 260 ms instead of
-                        // snapping (animateTextColor is a no-op when the color
-                        // did not change, so plain rebinds stay still).
-                        profileStatus.animateTextColor(requireContext().getColour(R.color.graphite_ok))
+                        // NextClave (graphite → directional): a muted "reachable"
+                        // tone instead of the bright material green, now taken
+                        // from stateOkColor — graphite sage by default, the
+                        // sea/amber/steel tone of the selected direction on the
+                        // directional themes. The tint glides over 260 ms
+                        // instead of snapping (animateTextColor is a no-op when
+                        // the color did not change, so plain rebinds stay still).
+                        profileStatus.animateTextColor(requireContext().getColorAttr(R.attr.stateOkColor))
                     }
                     proxyEntity.status == 2 -> {
                         profileStatus.text = proxyEntity.error
-                        // NextClave (graphite): dusty terracotta instead of the
-                        // bright material red — same meaning, half the volume.
-                        profileStatus.animateTextColor(requireContext().getColour(R.color.graphite_bad))
+                        // NextClave (graphite → directional): a dusty "failed"
+                        // tone instead of the bright material red — same
+                        // meaning, half the volume — from stateFailColor, so it
+                        // follows the selected direction as well.
+                        profileStatus.animateTextColor(requireContext().getColorAttr(R.attr.stateFailColor))
                     }
                     proxyEntity.status == 3 -> {
                         // NextClave: dead node shows a slightly larger grayscale
@@ -2279,7 +2301,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                         // NextClave: small subtle warning icon instead of the ugly red square
                         shareLayer.setBackgroundColor(Color.TRANSPARENT)
                         shareButton.setImageResource(R.drawable.ic_baseline_warning_24)
-                        shareButton.setColorFilter(requireContext().getColour(R.color.graphite_bad))
+                        shareButton.setColorFilter(requireContext().getColorAttr(R.attr.stateFailColor))
                     } else {
                         shareLayer.setBackgroundColor(Color.TRANSPARENT)
                         shareButton.setImageResource(R.drawable.ic_social_share)

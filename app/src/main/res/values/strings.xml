@@ -19,6 +19,10 @@
     <string name="interface_palette_mauve">Dusty rose</string>
     <string name="interface_palette_pine">Pine</string>
     <string name="interface_palette_midnight">Midnight</string>
+    <string name="interface_palette_obsidian">Obsidian</string>
+    <string name="interface_palette_abyss">Abyss</string>
+    <string name="interface_palette_ember">Ember</string>
+    <string name="interface_palette_moonstone">Moonstone</string>
     <string name="group_default">Ungrouped</string>
     <string name="quick_toggle">Toggle</string>
     <string name="menu_traffic">Traffic</string>

@@ -22,17 +22,19 @@
 package io.nekohasekai.sagernet.widget
 
 import android.annotation.SuppressLint
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.ColorStateList
 import android.os.Build
 import android.util.AttributeSet
 import android.util.Patterns
-import android.util.TypedValue
 import android.view.View
+import android.view.animation.LinearInterpolator
 import android.view.animation.PathInterpolator
 import android.widget.TextView
 import androidx.appcompat.widget.TooltipCompat
 import androidx.coordinatorlayout.widget.CoordinatorLayout
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -70,6 +72,15 @@ class StatsBar @JvmOverloads constructor(
     private lateinit var rxText: TextView
     private lateinit var behavior: YourBehavior
 
+    // NextClave (directional): the static outline color (the current accent,
+    // via coalBorderColor) and the palette glow color (statsBarGlowColor) —
+    // while the VPN is connected the outline sways between a faint and a
+    // fuller glow of that color (7 s breathe). Palettes without a glow keep
+    // the static outline.
+    private val strokeOutline: Int
+    private val glowColor: Int
+    private var glowAnimator: ValueAnimator? = null
+
     init {
         // NextClave: trace the panel outline (top edge, rounded corners and
         // the FAB cradle arc — the whole Material shape path) in the current
@@ -80,14 +91,19 @@ class StatsBar @JvmOverloads constructor(
         // drawn. The accent overlay is applied to the activity theme before
         // layout inflation (Theme.apply), so resolving here picks the
         // user-selected palette shade.
+        // NextClave (directional): resolve through the attribute properly —
+        // resolveAttribute() hands back a resource reference for @color/…
+        // style items, so tv.data alone is a resource id, not an ARGB int.
+        // safeColorAttr mirrors Utils.getColorAttr (resolve → resourceId →
+        // getColor) and returns 0 when the attribute is absent.
         val shape = background as? MaterialShapeDrawable
-        val outline = TypedValue().takeIf { tv ->
-            context.theme.resolveAttribute(R.attr.coalBorderColor, tv, true)
-        }?.data ?: 0
+        val outline = context.safeColorAttr(R.attr.coalBorderColor)
         if (shape != null && outline != 0) {
             shape.strokeWidth = 1.5f * resources.displayMetrics.density
             shape.strokeColor = ColorStateList.valueOf(outline)
         }
+        strokeOutline = outline
+        glowColor = context.safeColorAttr(R.attr.statsBarGlowColor)
     }
 
     companion object {
@@ -248,8 +264,46 @@ class StatsBar @JvmOverloads constructor(
             .start()
     }
 
+    // NextClave (directional): outline breathing for the palettes that
+    // define a glow color (statsBarGlowColor). The stroke color sways
+    // between 24% and 56% alpha of the glow on a 7 s loop (3.5 s each way,
+    // linear — a breathe reads best without an easing curve). Cancelled on
+    // every state change away from Connected; repeated startGlow calls (fast
+    // reconnects) just retarget the existing animator.
+    private fun startGlow() {
+        val shape = background as? MaterialShapeDrawable ?: return
+        if (glowColor == 0) return
+        glowAnimator?.cancel()
+        glowAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 3_500L
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
+            interpolator = LinearInterpolator()
+            addUpdateListener { animation ->
+                val t = animation.animatedValue as Float
+                val alpha = (0x3C + 0x50 * t).toInt().coerceIn(0, 255)
+                shape.strokeColor = ColorStateList.valueOf(
+                    ColorUtils.setAlphaComponent(glowColor, alpha)
+                )
+            }
+            start()
+        }
+    }
+
+    private fun stopGlow() {
+        glowAnimator?.cancel()
+        glowAnimator = null
+        if (strokeOutline != 0) {
+            (background as? MaterialShapeDrawable)?.strokeColor =
+                ColorStateList.valueOf(strokeOutline)
+        }
+    }
+
     fun changeState(state: BaseService.State) {
         if ((state == BaseService.State.Connected).also { hideOnScroll = it }) {
+            // NextClave (directional): the palette aurora breathes only while
+            // the node is actually connected.
+            startGlow()
             doOnPreDraw {
                 performShow()
                 // NextClave: keep the detected node address visible across
@@ -259,6 +313,8 @@ class StatsBar @JvmOverloads constructor(
             }
             isEnabled = true
         } else {
+            // NextClave (directional): back to the static accent outline.
+            stopGlow()
             doOnPreDraw {
                 performHide()
             }

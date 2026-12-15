@@ -208,6 +208,12 @@ class MainActivity : ThemedActivity(),
 
         setContentView(binding.root)
 
+        // NextClave (directional): «Обсидиан» grain / «Бездна» light pillars
+        // live on the window backdrop; the animated one is stopped in
+        // onDestroy. Palette changes recreate this activity, so the backdrop
+        // always matches the selected direction.
+        directionalBackdrop = window.attachDirectionalBackdrop()
+
         // NextClave: glass menu popups - toolbar menu popups (overflow,
         // add-profile and every nested submenu level) are separate windows
         // with a translucent glass background, so the activity content shows
@@ -742,6 +748,11 @@ class MainActivity : ThemedActivity(),
 
     var state = BaseService.State.Idle
 
+    // NextClave (directional): the animated window backdrop («Бездна» light
+    // pillars). Static backdrops («Обсидиан» grain) need no lifecycle
+    // handling — they are plain drawables.
+    private var directionalBackdrop: AbyssRaysDrawable? = null
+
     private fun changeState(
         state: BaseService.State,
         msg: String? = null,
@@ -755,6 +766,25 @@ class MainActivity : ThemedActivity(),
 
         binding.fab.changeState(state, this.state, animate)
         binding.stats.changeState(state)
+        // NextClave (directional): signature reaction of the active palette
+        // the moment the node actually connects (this.state still holds the
+        // previous state here): «Уголёк» pops sparks over the FAB, «Бездна»
+        // rises the visible profile list, «Лунный камень» develops it
+        // blur→sharp. No top panel, no new elements — motion only.
+        if (started && this.state != BaseService.State.Connected) {
+            when (DataStore.interfacePalette) {
+                PALETTE_EMBER -> binding.coordinator.emberSparks(binding.fab)
+                PALETTE_ABYSS, PALETTE_MOON -> {
+                    val fragment = supportFragmentManager
+                        .findFragmentById(R.id.fragment_holder) as? ConfigurationFragment
+                    // (adapter is assigned in onViewCreated, so a live view
+                    // guarantees the fragment is fully initialized)
+                    if (fragment != null && fragment.view != null) {
+                        fragment.revealConnectedList(DataStore.interfacePalette == PALETTE_MOON)
+                    }
+                }
+            }
+        }
         if (msg != null) snackbar(msg).show()
         this.state = state
 
@@ -1041,6 +1071,8 @@ class MainActivity : ThemedActivity(),
 
     override fun onDestroy() {
         super.onDestroy()
+        // NextClave (directional): stop the backdrop drift.
+        directionalBackdrop?.stop()
         DataStore.configurationStore.unregisterChangeListener(this)
         connection.disconnect(this)
     }

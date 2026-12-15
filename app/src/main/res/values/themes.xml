@@ -49,6 +49,14 @@
         <item name="coalAppBarColor">?colorPrimary</item>
         <item name="coalBorderColor">@android:color/transparent</item>
 
+        <!-- NextClave (directional): semantic state colors and the bottom
+             panel glow. Defaults = graphite tones (the standard coal look);
+             directional interface palettes override them per theme. The
+             transparent glow keeps the standard connection panel static. -->
+        <item name="stateOkColor">@color/graphite_ok</item>
+        <item name="stateFailColor">@color/graphite_bad</item>
+        <item name="statsBarGlowColor">@android:color/transparent</item>
+
         <!-- NextClave: glass menu popups unified with the glass drawer.
              actionOverflowMenuStyle covers the toolbar overflow menu AND the
              add-profile action popup (appcompat routes both through it);
