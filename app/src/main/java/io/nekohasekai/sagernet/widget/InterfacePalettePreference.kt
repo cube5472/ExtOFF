@@ -141,16 +141,44 @@ class InterfacePalettePreference
     }
 
     private fun rowLabel(text: String): TextView {
+        // NextClave: the label occupies its own full-width line ABOVE the
+        // tone row. Sharing the line with six 30dp swatches left the label
+        // ~70dp on narrow screens and long names ("Пыльная роза", "Полночь")
+        // wrapped into one-letter-per-line stacks.
         return TextView(context).apply {
-            val density = context.resources.displayMetrics.density
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             setTextColor(context.getColorAttr(android.R.attr.textColorPrimary))
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginEnd = dp2px(8)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp2px(4)
             }
-            setPadding(0, (6 * density).toInt(), 0, (6 * density).toInt())
             this.text = text
         }
+    }
+
+    private fun paletteColumn(label: String, swatches: List<ImageView>): LinearLayout {
+        val column = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            setPadding(0, dp2px(6), 0, dp2px(6))
+        }
+        column.addView(rowLabel(label))
+        val toneRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+        swatches.forEach { toneRow.addView(it) }
+        column.addView(toneRow)
+        return column
     }
 
     private fun swatchView(color: Int): ImageView {
@@ -182,46 +210,32 @@ class InterfacePalettePreference
         }
 
         // "standard coal surfaces" row — mirrors the accent palette default
-        val defaultRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-            setPadding(0, dp2px(6), 0, dp2px(6))
-            addView(rowLabel(context.getString(R.string.interface_palette_default)))
-            val swatch = defaultSwatch()
-            swatch.setOnClickListener {
-                persistInt(0)
-                dialog.dismiss()
-                callChangeListener(0)
-            }
-            addView(swatch)
+        val defaultSwatch = defaultSwatch()
+        defaultSwatch.setOnClickListener {
+            persistInt(0)
+            dialog.dismiss()
+            callChangeListener(0)
         }
-        container.addView(defaultRow)
+        container.addView(
+            paletteColumn(
+                context.getString(R.string.interface_palette_default),
+                listOf(defaultSwatch)
+            )
+        )
 
         rows.forEachIndexed { rowIndex, row ->
-            val toneRow = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = android.view.Gravity.CENTER_VERTICAL
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                )
-                setPadding(0, dp2px(6), 0, dp2px(6))
-                addView(rowLabel(context.getString(row.nameRes)))
-                for (color in row.tones) {
-                    val swatch = swatchView(color)
-                    swatch.setOnClickListener {
+            val swatches = row.tones.map { color ->
+                swatchView(color).apply {
+                    setOnClickListener {
                         persistInt(rowIndex + 1)
                         dialog.dismiss()
                         callChangeListener(rowIndex + 1)
                     }
-                    addView(swatch)
                 }
             }
-            container.addView(toneRow)
+            container.addView(
+                paletteColumn(context.getString(row.nameRes), swatches)
+            )
         }
 
         val scrollView = NestedScrollView(context).apply {
