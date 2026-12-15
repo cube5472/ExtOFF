@@ -146,6 +146,18 @@ object Theme {
         context.theme.applyStyle(coalAccentStyles[index - 1], true)
     }
 
+    // NextClave: semantic state colors (stateOkColor / stateFailColor /
+    // statsBarGlowColor) are read unconditionally by the profile list and
+    // the bottom panel glow, so they must resolve on EVERY theme. Without
+    // this base overlay an unresolved attribute used to crash the app with
+    // Resources$NotFoundException: Resource ID #0x0 the moment a profile
+    // with a url-test result was bound. Applied first, before the accent
+    // and interface palette overlays, so the directional palettes override
+    // the graphite base tones with their own.
+    fun applyStateColors(context: Context) {
+        context.theme.applyStyle(R.style.ThemeOverlay_NextClave_StateColorsBase, true)
+    }
+
     // NextClave: interface palette on top of the coal theme (and after the
     // accent overlay, so the explicit accent shades keep their priority).
     fun applyInterfacePalette(context: Context) {
@@ -160,12 +172,14 @@ object Theme {
 
     fun apply(context: Context) {
         context.setTheme(getTheme())
+        applyStateColors(context)
         applyCoalAccent(context)
         applyInterfacePalette(context)
     }
 
     fun applyDialog(context: Context) {
         context.setTheme(getDialogTheme())
+        applyStateColors(context)
         applyCoalAccent(context)
         applyInterfacePalette(context)
     }

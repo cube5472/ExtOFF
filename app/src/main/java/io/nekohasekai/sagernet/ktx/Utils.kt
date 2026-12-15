@@ -22,6 +22,7 @@ package io.nekohasekai.sagernet.ktx
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.content.*
+import android.content.res.Resources
 import android.os.Build
 import android.system.Os
 import android.system.OsConstants
@@ -208,10 +209,31 @@ fun Context.getColour(@ColorRes colorRes: Int): Int {
     return ContextCompat.getColor(this, colorRes)
 }
 
+// NextClave: defensive attribute resolution. The raw version fed an
+// unresolved attribute (resourceId == 0) straight into Context.getColor,
+// which crashed the app with Resources$NotFoundException: Resource ID #0x0
+// on every theme that does not apply a directional palette overlay (the
+// profile list reads stateOkColor / stateFailColor unconditionally).
+// Inline hex items ("#RRGGBB") also resolve with resourceId == 0 but carry
+// a valid color in .data - both cases are handled here; an absent
+// attribute falls back to a muted neutral instead of crashing.
 fun Context.getColorAttr(@AttrRes resId: Int): Int {
-    return ContextCompat.getColor(this, TypedValue().also {
-        theme.resolveAttribute(resId, it, true)
-    }.resourceId)
+    val typedValue = TypedValue()
+    val resolved = theme.resolveAttribute(resId, typedValue, true)
+    if (resolved) {
+        if (typedValue.type >= TypedValue.TYPE_FIRST_COLOR_INT &&
+            typedValue.type <= TypedValue.TYPE_LAST_COLOR_INT
+        ) {
+            return typedValue.data
+        }
+        if (typedValue.resourceId != 0) {
+            try {
+                return ContextCompat.getColor(this, typedValue.resourceId)
+            } catch (_: Resources.NotFoundException) {
+            }
+        }
+    }
+    return ContextCompat.getColor(this, android.R.color.darker_gray)
 }
 
 fun <T> Continuation<T>.tryResume(value: T) {

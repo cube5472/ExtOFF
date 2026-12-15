@@ -285,4 +285,26 @@
         <item name="tabIndicatorColor">@color/interface_moonstone_accent</item>
         <item name="tabRippleColor">@color/interface_moonstone_accent</item>
     </style>
+
+    <!-- ============ NextClave base state colors ============
+         stateOkColor / stateFailColor / statsBarGlowColor must resolve on
+         EVERY theme: the profile list (ConfigurationHolder.updateState) and
+         the bottom panel glow read them unconditionally, and on themes
+         without a directional palette overlay the attribute used to stay
+         unresolved - Resource ID #0x0 reached Context.getColor and crashed
+         the app (Resources$NotFoundException) on the first profile bind.
+         These are the graphite base tones; the four directional palettes
+         override them, the coal/graphite default and the non-directional
+         palettes (Coffee / Dusty rose / Pine / Midnight) fall back to them.
+         Applied by Theme.applyStateColors before the accent and palette
+         overlays. -->
+    <color name="interface_graphite_state_ok">#86B29A</color>
+    <color name="interface_graphite_state_fail">#C98B7D</color>
+    <color name="interface_graphite_glow">#86B29A</color>
+
+    <style name="ThemeOverlay.NextClave.StateColorsBase" parent="">
+        <item name="stateOkColor">@color/interface_graphite_state_ok</item>
+        <item name="stateFailColor">@color/interface_graphite_state_fail</item>
+        <item name="statsBarGlowColor">@color/interface_graphite_glow</item>
+    </style>
 </resources>
