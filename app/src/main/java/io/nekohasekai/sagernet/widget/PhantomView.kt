@@ -25,11 +25,14 @@ import kotlin.math.roundToInt
 
 /**
  * NextClave: the background phantom — one large decorative watermark drawn
- * BEHIND the profile cards. This view is placed under the list's
- * FastScrollRecyclerView in layout_group.xml, so card surfaces cover it and
- * it shows through the gaps between cards, through translucent glass card
- * surfaces and in the empty area under a short list — like a paper
- * watermark.
+ * OVER the profile list. The previous revision placed this view under the
+ * FastScrollRecyclerView, but the card surfaces are nearly opaque, so on a
+ * full list the artwork was visible only in the few-pixel gaps between
+ * cards — effectively invisible. Now layout_group.xml stacks this view
+ * ABOVE the list: the motif is drawn over the cards and the background
+ * alike, like a paper watermark stamp. Tinted with the primary text color
+ * at the calibrated opacity it never drowns the list content, and it is
+ * not clickable/focusable, so touches pass straight through to the list.
  *
  * Selected in Settings -> "Background phantom" (see
  * BackgroundPhantomPreference), which also carries two calibration knobs:
@@ -37,6 +40,11 @@ import kotlin.math.roundToInt
  * size relative to the shorter side of the view, percent). Both persisted
  * via DataStore; the dialog also drives this view live through
  * [setLive] so what you calibrate is what you get.
+ *
+ * Store-driven views (the one on the profiles screen) re-read the
+ * persisted values when they regain window focus (returning from the
+ * settings screen) and whenever the preference dialog applies new values
+ * ([notifyStoreChanged]) — no app restart needed.
  *
  * The phantom is fully static: no animation, no touch handling, not
  * clickable, not focusable — it never interferes with the main interface.
@@ -57,21 +65,40 @@ class PhantomView @JvmOverloads constructor(
         const val PHANTOM_GEARS = 4
         const val PHANTOM_NEXTCLAVE = 5
 
-        // calibration ranges (percent), shared with the preference dialog
-        const val MAX_OPACITY_PERCENT = 60
+        // calibration ranges (percent), shared with the preference dialog.
+        // Opacity up to 100 so the user can make it unmistakably visible;
+        // scale up to 120 lets the motif run slightly past the screen edge
+        // for a bolder watermark.
+        const val MAX_OPACITY_PERCENT = 100
         const val MIN_SCALE_PERCENT = 40
+        const val MAX_SCALE_PERCENT = 120
 
         // defaults used when nothing is persisted yet; 12% proved
-        // invisible in practice, 25% reads as a calm but noticeable
-        // watermark on the coal surfaces
-        const val DEFAULT_OPACITY_PERCENT = 25
+        // invisible in practice, 35% over the coal surfaces reads as a
+        // clearly visible but calm watermark
+        const val DEFAULT_OPACITY_PERCENT = 35
         const val DEFAULT_SCALE_PERCENT = 80
+
+        // every store-driven (non-preview) view attached to a window; the
+        // preference dialog notifies them all when the user applies new
+        // calibration values
+        private val storeViews = ArrayList<PhantomView>()
+
+        fun notifyStoreChanged() {
+            val snapshot = synchronized(storeViews) { storeViews.toList() }
+            snapshot.forEach { it.refreshFromStore() }
+        }
     }
 
-    // when set (miniature swatches), overrides the persisted values
+    // when set (miniature swatches and the dialog preview), overrides the
+    // persisted values; preview views never touch the store registry
     var previewId: Int? = null
     var previewOpacityPercent: Int? = null
     var previewScalePercent: Int? = null
+
+    private val isStoreDriven: Boolean
+        get() = previewId == null && previewOpacityPercent == null &&
+                previewScalePercent == null
 
     private var phantomId = PHANTOM_OFF
     private var opacityPercent = DEFAULT_OPACITY_PERCENT
@@ -88,20 +115,29 @@ class PhantomView @JvmOverloads constructor(
         // decorative only
         contentDescription = null
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        if (previewId != null || previewOpacityPercent != null ||
-            previewScalePercent != null
-        ) {
-            applyCalibration(
-                previewId ?: DataStore.backgroundPhantom,
-                previewOpacityPercent ?: DataStore.backgroundPhantomOpacity,
-                previewScalePercent ?: DataStore.backgroundPhantomScale,
-            )
-        } else {
-            applyCalibration(
-                DataStore.backgroundPhantom,
-                DataStore.backgroundPhantomOpacity,
-                DataStore.backgroundPhantomScale,
-            )
+        applyCalibration(
+            previewId ?: DataStore.backgroundPhantom,
+            previewOpacityPercent ?: DataStore.backgroundPhantomOpacity,
+            previewScalePercent ?: DataStore.backgroundPhantomScale,
+        )
+        if (isStoreDriven) {
+            synchronized(storeViews) { storeViews.add(this) }
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        if (isStoreDriven) {
+            synchronized(storeViews) { storeViews.remove(this) }
+        }
+    }
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        // returning to this screen (e.g. from the settings activity):
+        // re-read the persisted calibration so changes apply instantly
+        if (hasWindowFocus && isStoreDriven) {
+            refreshFromStore()
         }
     }
 
@@ -114,10 +150,23 @@ class PhantomView @JvmOverloads constructor(
         invalidate()
     }
 
+    /**
+     * Re-read the persisted values and redraw. Safe on attached and
+     * detached views alike; detached views just refresh their state.
+     */
+    fun refreshFromStore() {
+        applyCalibration(
+            DataStore.backgroundPhantom,
+            DataStore.backgroundPhantomOpacity,
+            DataStore.backgroundPhantomScale,
+        )
+        invalidate()
+    }
+
     private fun applyCalibration(id: Int, opacity: Int, scale: Int) {
         phantomId = id
         opacityPercent = opacity.coerceIn(0, MAX_OPACITY_PERCENT)
-        scalePercent = scale.coerceIn(MIN_SCALE_PERCENT, 100)
+        scalePercent = scale.coerceIn(MIN_SCALE_PERCENT, MAX_SCALE_PERCENT)
         val base = context.getColorAttr(android.R.attr.textColorPrimary)
         phantomColor = Color.argb(
             (255f * opacityPercent / 100f).roundToInt(),

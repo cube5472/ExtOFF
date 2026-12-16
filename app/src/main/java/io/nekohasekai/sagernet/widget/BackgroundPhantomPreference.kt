@@ -38,14 +38,15 @@ import io.nekohasekai.sagernet.ktx.getColorAttr
 
 /**
  * NextClave: background phantom preference. Lets the user pick the large
- * watermark drawn behind the profile cards (PhantomView in
- * layout_group.xml): broken glass, city, forest, gears or the graffiti
- * "NextClave", plus two calibration knobs — visibility (draw opacity) and
- * size. The dialog carries a large live preview driven by a real
- * PhantomView: tapping a motif and dragging the knobs redraws it instantly,
- * so what you calibrate is what you get. Nothing is persisted until
- * "Apply"; the settings screen recreates the activity afterwards and every
- * GroupFragment re-inflates with the new watermark.
+ * watermark drawn over the profile list (PhantomView in layout_group.xml):
+ * broken glass, city, forest, gears or the graffiti "NextClave", plus two
+ * calibration knobs — visibility (draw opacity) and size. The dialog
+ * carries a large live preview driven by a real PhantomView laid over
+ * miniature fake cards: tapping a motif and dragging the knobs redraws it
+ * instantly, so what you calibrate is what the profiles screen will look
+ * like. Nothing is persisted until "Apply"; afterwards every live
+ * PhantomView is refreshed through PhantomView.notifyStoreChanged(), so
+ * the profiles screen updates without even an activity recreation.
  */
 @SuppressLint("RestrictedApi")
 class BackgroundPhantomPreference
@@ -136,6 +137,38 @@ class BackgroundPhantomPreference
         widgetFrame.visibility = View.VISIBLE
     }
 
+    // miniature replica of a profile card for the honest preview:
+    // translucent surface, accent outline, title bar + two text lines
+    private fun fakeCard(): LinearLayout {
+        fun bar(widthDp: Int, heightDp: Int, alpha: Int): View {
+            return View(context).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    dp2px(widthDp), dp2px(heightDp)
+                ).apply { bottomMargin = dp2px(7) }
+                background = GradientDrawable().apply {
+                    cornerRadius = dp2px(3).toFloat()
+                    setColor(Color.argb(alpha, 255, 255, 255))
+                }
+            }
+        }
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp2px(54)
+            ).apply { bottomMargin = dp2px(6) }
+            setPadding(dp2px(10), dp2px(8), dp2px(10), dp2px(8))
+            background = GradientDrawable().apply {
+                cornerRadius = dp2px(10).toFloat()
+                setColor(Color.argb(22, 255, 255, 255))
+                setStroke(dp2px(1), accent())
+            }
+            addView(bar(96, 9, 110))
+            addView(bar(150, 7, 60))
+            addView(bar(110, 7, 60))
+        }
+    }
+
     private fun rowLabel(text: String): TextView {
         return TextView(context).apply {
             val density = context.resources.displayMetrics.density
@@ -215,7 +248,7 @@ class BackgroundPhantomPreference
         currentOpacity = DataStore.backgroundPhantomOpacity
             .coerceIn(0, PhantomView.MAX_OPACITY_PERCENT)
         currentScale = DataStore.backgroundPhantomScale
-            .coerceIn(PhantomView.MIN_SCALE_PERCENT, 100)
+            .coerceIn(PhantomView.MIN_SCALE_PERCENT, PhantomView.MAX_SCALE_PERCENT)
 
         val container = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -225,15 +258,26 @@ class BackgroundPhantomPreference
             )
         }
 
-        // live preview panel: a hairline card outline, the phantom inside
-        // redraws on every knob move — calibration, not guesswork
+        // honest live preview: two miniature fake cards under a real
+        // PhantomView overlay — exactly how the profiles screen renders it
+        // now, so the knobs calibrate the real look, not an abstract box.
+        // preview* props are pre-seeded: they survive the dialog view's
+        // onAttachedToWindow (which otherwise re-reads the persisted values
+        // and clobbers the live state)
         val preview = PhantomView(context).apply {
+            previewId = currentId
+            previewOpacityPercent = currentOpacity
+            previewScalePercent = currentScale
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 dp2px(150)
             )
-            setPadding(dp2px(8), dp2px(8), dp2px(8), dp2px(8))
         }
+        val fakeCards = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp2px(10), dp2px(10), dp2px(10), 0)
+        }
+        repeat(2) { fakeCards.addView(fakeCard()) }
         val previewPanel = FrameLayout(context).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -242,10 +286,15 @@ class BackgroundPhantomPreference
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp2px(12).toFloat()
-                setColor(Color.TRANSPARENT)
+                setColor(context.getColorAttr(android.R.attr.colorBackground))
                 setStroke(dp2px(1), context.getColorAttr(android.R.attr.textColorSecondary))
             }
-            setPadding(dp2px(4), dp2px(4), dp2px(4), dp2px(4))
+            addView(
+                fakeCards, FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            )
             addView(preview)
         }
         previewView = preview
@@ -292,12 +341,12 @@ class BackgroundPhantomPreference
             }
         )
 
-        // knob: size (stored 40..100, seekbar range 0..60)
+        // knob: size (stored 40..120, seekbar range 0..80)
         scaleLabel = knobLabel()
         container.addView(scaleLabel)
         container.addView(
             seekBar(
-                100 - PhantomView.MIN_SCALE_PERCENT,
+                PhantomView.MAX_SCALE_PERCENT - PhantomView.MIN_SCALE_PERCENT,
                 currentScale - PhantomView.MIN_SCALE_PERCENT
             ) { value ->
                 currentScale = PhantomView.MIN_SCALE_PERCENT + value
@@ -325,8 +374,10 @@ class BackgroundPhantomPreference
                 persistInt(currentId)
                 persistInt(currentOpacity)
                 persistInt(currentScale)
-                // the settings screen listens on this preference and
-                // recreates the activity, redrawing the watermark
+                // redraw every live store-driven PhantomView right away —
+                // the profiles screen updates even without the settings
+                // activity recreation that callChangeListener triggers
+                PhantomView.notifyStoreChanged()
                 callChangeListener(currentId)
             }
             .setNegativeButton(android.R.string.cancel, null)
