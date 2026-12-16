@@ -24,7 +24,7 @@
     <string name="interface_palette_ember">Ember</string>
     <string name="interface_palette_moonstone">Moonstone</string>
     <string name="background_phantom">Background phantom</string>
-    <string name="background_phantom_sum">Large faint watermark behind the profile cards: broken glass, city, forest, gears or graffiti</string>
+    <string name="background_phantom_sum">Large translucent watermark over the profile list: broken glass, city, forest, gears or graffiti; never blocks touches</string>
     <string name="background_phantom_off">Off</string>
     <string name="background_phantom_broken_glass">Broken glass</string>
     <string name="background_phantom_city">City</string>

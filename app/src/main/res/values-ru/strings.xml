@@ -96,7 +96,7 @@
     <string name="interface_palette_ember">Уголёк</string>
     <string name="interface_palette_moonstone">Лунный камень</string>
     <string name="background_phantom">Фоновый значок</string>
-    <string name="background_phantom_sum">Крупный полупрозрачный фантом позади карточек профилей: разбитое стекло, город, лес, шестерёнки или граффити</string>
+    <string name="background_phantom_sum">Крупный полупрозрачный водяной знак поверх списка профилей: разбитое стекло, город, лес, шестерёнки или граффити; нажатиям не мешает</string>
     <string name="background_phantom_off">Выключен</string>
     <string name="background_phantom_broken_glass">Разбитое стекло</string>
     <string name="background_phantom_city">Город</string>

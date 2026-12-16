@@ -18,17 +18,6 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent">
 
-            <!-- NextClave: background phantom — one large, very faint
-                 watermark (broken glass / city / forest / gears / graffiti
-                 NextClave, see widget/PhantomView.kt) drawn BEHIND the
-                 profile cards: opaque card surfaces cover it, it shows only
-                 through the gaps and in the empty area under a short list.
-                 Static, not clickable, not focusable. -->
-            <io.nekohasekai.sagernet.widget.PhantomView
-                android:id="@+id/background_phantom"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent" />
-
             <com.simplecityapps.recyclerview_fastscroll.views.FastScrollRecyclerView
                 android:id="@+id/group_list"
                 android:layout_width="match_parent"
@@ -44,6 +33,22 @@
                 app:fastScrollThumbInactiveColor="?colorPrimary">
 
             </com.simplecityapps.recyclerview_fastscroll.views.FastScrollRecyclerView>
+
+            <!-- NextClave: background phantom — one large, translucent
+                 watermark (broken glass / city / forest / gears / graffiti
+                 NextClave, see widget/PhantomView.kt) drawn OVER the
+                 profile list, like a paper stamp. The previous revision
+                 sat BEHIND the list, but the card surfaces are nearly
+                 opaque and hid it completely; as an overlay tinted with
+                 the primary text color it stays readable and never blocks
+                 touches (not clickable, not focusable — taps and scrolls
+                 pass straight through to the list). Calibrated in
+                 Settings -> "Background phantom" (visibility + size). -->
+            <io.nekohasekai.sagernet.widget.PhantomView
+                android:id="@+id/background_phantom"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no" />
 
         </FrameLayout>
 
