@@ -19,6 +19,10 @@
     <string name="interface_palette_mauve">Dusty rose</string>
     <string name="interface_palette_pine">Pine</string>
     <string name="interface_palette_midnight">Midnight</string>
+    <string name="interface_palette_obsidian">Obsidian</string>
+    <string name="interface_palette_abyss">Abyss</string>
+    <string name="interface_palette_ember">Ember</string>
+    <string name="interface_palette_moonstone">Moonstone</string>
     <string name="background_phantom">Background phantom</string>
     <string name="background_phantom_sum">Large faint watermark behind the profile cards: broken glass, city, forest, gears or graffiti</string>
     <string name="background_phantom_off">Off</string>
