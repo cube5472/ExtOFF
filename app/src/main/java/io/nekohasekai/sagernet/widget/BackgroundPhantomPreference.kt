@@ -128,10 +128,12 @@ class BackgroundPhantomPreference
 
         val index = DataStore.backgroundPhantom
         widgetFrame.addView(
-            if (index == PhantomView.PHANTOM_OFF) {
-                offSwatch()
-            } else {
+            if (index in PhantomView.PHANTOM_BROKEN_GLASS..PhantomView.PHANTOM_NEXTCLAVE) {
                 honestSwatch(index)
+            } else {
+                // OFF or a corrupted id (older builds persisted the scale
+                // value into the id key, e.g. 106): show the empty swatch
+                offSwatch()
             }
         )
         widgetFrame.visibility = View.VISIBLE
@@ -244,7 +246,12 @@ class BackgroundPhantomPreference
     override fun onClick() {
         super.onClick()
 
+        // a corrupted id (older builds persisted the scale value into
+        // this key, e.g. 106) must open the dialog with "Off" selected,
+        // never with nothing highlighted
         currentId = DataStore.backgroundPhantom
+            .takeIf { it in PhantomView.PHANTOM_OFF..PhantomView.PHANTOM_NEXTCLAVE }
+            ?: PhantomView.PHANTOM_OFF
         currentOpacity = DataStore.backgroundPhantomOpacity
             .coerceIn(0, PhantomView.MAX_OPACITY_PERCENT)
         currentScale = DataStore.backgroundPhantomScale
@@ -371,12 +378,20 @@ class BackgroundPhantomPreference
         MaterialAlertDialogBuilder(context).setTitle(title)
             .setView(scrollView)
             .setPositiveButton(R.string.background_phantom_apply) { _, _ ->
-                persistInt(currentId)
-                persistInt(currentOpacity)
-                persistInt(currentScale)
+                // Each value MUST go into its OWN key. Preference.persistInt()
+                // always writes THIS preference's single key, so the previous
+                // three persistInt calls collapsed id/opacity/scale into one
+                // int: backgroundPhantom ended up holding the scale (e.g. 106)
+                // and the opacity/scale keys were never written at all —
+                // nothing rendered and the dialog looked "reset". Direct
+                // DataStore writes hit the same configuration store the
+                // preference itself reads.
+                DataStore.backgroundPhantom = currentId
+                DataStore.backgroundPhantomOpacity = currentOpacity
+                DataStore.backgroundPhantomScale = currentScale
                 // redraw every live store-driven PhantomView right away —
-                // the profiles screen updates even without the settings
-                // activity recreation that callChangeListener triggers
+                // the profiles screen updates even without the activity
+                // recreation that callChangeListener triggers
                 PhantomView.notifyStoreChanged()
                 callChangeListener(currentId)
             }

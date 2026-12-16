@@ -164,7 +164,10 @@ class PhantomView @JvmOverloads constructor(
     }
 
     private fun applyCalibration(id: Int, opacity: Int, scale: Int) {
-        phantomId = id
+        // a corrupted id (older builds persisted the scale value into the
+        // id key, e.g. 106) must degrade to OFF — res == null would draw
+        // nothing while the dialog still showed a "reset" state
+        phantomId = if (id in PHANTOM_OFF..PHANTOM_NEXTCLAVE) id else PHANTOM_OFF
         opacityPercent = opacity.coerceIn(0, MAX_OPACITY_PERCENT)
         scalePercent = scale.coerceIn(MIN_SCALE_PERCENT, MAX_SCALE_PERCENT)
         val base = context.getColorAttr(android.R.attr.textColorPrimary)
