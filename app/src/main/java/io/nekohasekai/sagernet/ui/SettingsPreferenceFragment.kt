@@ -56,6 +56,7 @@ import io.nekohasekai.sagernet.ui.profile.ProfileSettingsActivity
 import io.nekohasekai.sagernet.utils.PackageCache
 import io.nekohasekai.sagernet.utils.Theme
 import io.nekohasekai.sagernet.widget.AccentPalettePreference
+import io.nekohasekai.sagernet.widget.BackgroundPhantomPreference
 import io.nekohasekai.sagernet.widget.ColorPickerPreference
 import io.nekohasekai.sagernet.widget.InterfacePalettePreference
 import io.nekohasekai.sagernet.widget.LinkOrContentPreference
@@ -210,6 +211,16 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         // NextClave: interface palettes — recreate so the coal surfaces and
         // the palette's default accent pick up the new palette immediately.
         findPreference<InterfacePalettePreference>(Key.INTERFACE_PALETTE)!!.setOnPreferenceChangeListener { _, _ ->
+            requireActivity().apply {
+                ActivityCompat.recreate(this)
+            }
+            true
+        }
+
+        // NextClave: background phantom — recreate so every GroupFragment
+        // re-inflates and the watermark behind the profile cards redraws
+        // immediately.
+        findPreference<BackgroundPhantomPreference>(Key.BACKGROUND_PHANTOM)!!.setOnPreferenceChangeListener { _, _ ->
             requireActivity().apply {
                 ActivityCompat.recreate(this)
             }

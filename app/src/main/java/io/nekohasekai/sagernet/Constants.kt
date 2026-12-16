@@ -43,6 +43,9 @@ object Key {
     const val APP_THEME = "appTheme"
     const val COAL_ACCENT = "coalAccent"
     const val INTERFACE_PALETTE = "interfacePalette"
+    // NextClave: large faint watermark behind the profile cards
+    // (0 = off, 1..5 = phantom id; see widget/PhantomView)
+    const val BACKGROUND_PHANTOM = "backgroundPhantom"
     const val NIGHT_THEME = "nightTheme"
     const val APP_LANGUAGE = "appLanguage"
     const val SERVICE_MODE = "serviceMode"

@@ -14,21 +14,38 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"/>
 
-        <com.simplecityapps.recyclerview_fastscroll.views.FastScrollRecyclerView
-            android:id="@+id/group_list"
+        <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clipToPadding="false"
-            android:paddingLeft="4dp"
-            android:paddingTop="4dp"
-            android:paddingRight="4dp"
-            android:paddingBottom="64dp"
-            android:scrollbarSize="0dp"
-            app:fastScrollAutoHide="true"
-            app:fastScrollThumbColor="?colorPrimary"
-            app:fastScrollThumbInactiveColor="?colorPrimary">
+            android:layout_height="match_parent">
 
-        </com.simplecityapps.recyclerview_fastscroll.views.FastScrollRecyclerView>
+            <!-- NextClave: background phantom — one large, very faint
+                 watermark (broken glass / city / forest / gears / graffiti
+                 NextClave, see widget/PhantomView.kt) drawn BEHIND the
+                 profile cards: opaque card surfaces cover it, it shows only
+                 through the gaps and in the empty area under a short list.
+                 Static, not clickable, not focusable. -->
+            <io.nekohasekai.sagernet.widget.PhantomView
+                android:id="@+id/background_phantom"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <com.simplecityapps.recyclerview_fastscroll.views.FastScrollRecyclerView
+                android:id="@+id/group_list"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:paddingLeft="4dp"
+                android:paddingTop="4dp"
+                android:paddingRight="4dp"
+                android:paddingBottom="64dp"
+                android:scrollbarSize="0dp"
+                app:fastScrollAutoHide="true"
+                app:fastScrollThumbColor="?colorPrimary"
+                app:fastScrollThumbInactiveColor="?colorPrimary">
+
+            </com.simplecityapps.recyclerview_fastscroll.views.FastScrollRecyclerView>
+
+        </FrameLayout>
 
     </LinearLayout>
 

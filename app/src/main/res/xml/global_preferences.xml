@@ -21,6 +21,11 @@
             app:icon="@drawable/ic_baseline_texture_24"
             app:key="interfacePalette"
             app:summary="@string/interface_palette_sum" />
+        <io.nekohasekai.sagernet.widget.BackgroundPhantomPreference
+            android:title="@string/background_phantom"
+            app:icon="@drawable/ic_baseline_layers_24"
+            app:key="backgroundPhantom"
+            app:summary="@string/background_phantom_sum" />
         <io.nekohasekai.sagernet.widget.SimpleMenuPreference
             app:defaultValue="0"
             app:entries="@array/night_mode"
