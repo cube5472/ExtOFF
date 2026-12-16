@@ -145,14 +145,14 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     // NextClave: 0 = standard coal surfaces, 1..4 = interface palette
     // (Coffee / Dusty rose / Pine / Midnight) layered over coal themes
     var interfacePalette by configurationStore.int(Key.INTERFACE_PALETTE)
-    // NextClave: 0 = off, 1..5 = background phantom behind the profile
-    // cards (broken glass / city / forest / gears / graffiti NextClave),
-    // rendered by widget/PhantomView
+    // NextClave: 0 = off, 1..5 = background phantom drawn over the
+    // profile list (broken glass / city / forest / gears / graffiti
+    // NextClave), rendered by widget/PhantomView
     var backgroundPhantom by configurationStore.int(Key.BACKGROUND_PHANTOM)
     // NextClave: phantom calibration knobs (percent). Defaults make the
     // watermark actually visible out of the box; both are adjustable in
     // Settings -> "Background phantom" (see BackgroundPhantomPreference).
-    var backgroundPhantomOpacity by configurationStore.int(Key.BACKGROUND_PHANTOM_OPACITY) { 25 }
+    var backgroundPhantomOpacity by configurationStore.int(Key.BACKGROUND_PHANTOM_OPACITY) { 35 }
     var backgroundPhantomScale by configurationStore.int(Key.BACKGROUND_PHANTOM_SCALE) { 80 }
     var nightTheme by configurationStore.stringToInt(Key.NIGHT_THEME)
     var serviceMode by configurationStore.string(Key.SERVICE_MODE) { Key.MODE_VPN }
