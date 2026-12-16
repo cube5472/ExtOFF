@@ -31,6 +31,9 @@
     <string name="background_phantom_forest">Forest</string>
     <string name="background_phantom_gears">Gears</string>
     <string name="background_phantom_nextclave">Graffiti &quot;NextClave&quot;</string>
+    <string name="background_phantom_opacity">Visibility</string>
+    <string name="background_phantom_scale">Size</string>
+    <string name="background_phantom_apply">Apply</string>
     <string name="group_default">Ungrouped</string>
     <string name="quick_toggle">Toggle</string>
     <string name="menu_traffic">Traffic</string>

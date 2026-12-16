@@ -149,6 +149,11 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     // cards (broken glass / city / forest / gears / graffiti NextClave),
     // rendered by widget/PhantomView
     var backgroundPhantom by configurationStore.int(Key.BACKGROUND_PHANTOM)
+    // NextClave: phantom calibration knobs (percent). Defaults make the
+    // watermark actually visible out of the box; both are adjustable in
+    // Settings -> "Background phantom" (see BackgroundPhantomPreference).
+    var backgroundPhantomOpacity by configurationStore.int(Key.BACKGROUND_PHANTOM_OPACITY) { 25 }
+    var backgroundPhantomScale by configurationStore.int(Key.BACKGROUND_PHANTOM_SCALE) { 80 }
     var nightTheme by configurationStore.stringToInt(Key.NIGHT_THEME)
     var serviceMode by configurationStore.string(Key.SERVICE_MODE) { Key.MODE_VPN }
 

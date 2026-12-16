@@ -46,6 +46,11 @@ object Key {
     // NextClave: large faint watermark behind the profile cards
     // (0 = off, 1..5 = phantom id; see widget/PhantomView)
     const val BACKGROUND_PHANTOM = "backgroundPhantom"
+    // NextClave: phantom calibration knobs, stored as percent
+    // opacity 0..60 (how strong the watermark is drawn),
+    // scale 40..100 (artwork size relative to the shorter screen side)
+    const val BACKGROUND_PHANTOM_OPACITY = "backgroundPhantomOpacity"
+    const val BACKGROUND_PHANTOM_SCALE = "backgroundPhantomScale"
     const val NIGHT_THEME = "nightTheme"
     const val APP_LANGUAGE = "appLanguage"
     const val SERVICE_MODE = "serviceMode"

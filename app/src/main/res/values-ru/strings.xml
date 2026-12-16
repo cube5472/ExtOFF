@@ -103,6 +103,9 @@
     <string name="background_phantom_forest">Лес</string>
     <string name="background_phantom_gears">Шестерёнки</string>
     <string name="background_phantom_nextclave">Граффити «NextClave»</string>
+    <string name="background_phantom_opacity">Заметность</string>
+    <string name="background_phantom_scale">Размер</string>
+    <string name="background_phantom_apply">Применить</string>
     <string name="menu_about">О приложении</string>
     <string name="menu_group">Группы</string>
     <string name="menu_configuration">Конфигурация</string>

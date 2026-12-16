@@ -24,18 +24,25 @@ import io.nekohasekai.sagernet.ktx.getColorAttr
 import kotlin.math.roundToInt
 
 /**
- * NextClave: the background phantom — one large, very faint decorative
- * watermark drawn BEHIND the profile cards. This view is placed under the
- * list's FastScrollRecyclerView in layout_group.xml, so opaque card
- * surfaces cover it and it shows only through the gaps between cards and
- * in the empty area under a short list — like a paper watermark.
+ * NextClave: the background phantom — one large decorative watermark drawn
+ * BEHIND the profile cards. This view is placed under the list's
+ * FastScrollRecyclerView in layout_group.xml, so card surfaces cover it and
+ * it shows through the gaps between cards, through translucent glass card
+ * surfaces and in the empty area under a short list — like a paper
+ * watermark.
  *
- * Off by default; selectable in Settings -> "Background phantom" (see
- * BackgroundPhantomPreference). The phantom is fully static: no animation,
- * no touch handling, not clickable, not focusable — it never interferes
- * with the main interface. Rendering: four vector line-art/fill motifs
- * (broken glass, city, forest, gears) plus a graffiti "NextClave" drawn
- * as tilted bold-italic marker text with an underline swash.
+ * Selected in Settings -> "Background phantom" (see
+ * BackgroundPhantomPreference), which also carries two calibration knobs:
+ * opacity (how strong the artwork is drawn, percent) and scale (artwork
+ * size relative to the shorter side of the view, percent). Both persisted
+ * via DataStore; the dialog also drives this view live through
+ * [setLive] so what you calibrate is what you get.
+ *
+ * The phantom is fully static: no animation, no touch handling, not
+ * clickable, not focusable — it never interferes with the main interface.
+ * Rendering: four vector line-art/fill motifs (broken glass, city, forest,
+ * gears) plus a graffiti "NextClave" drawn as tilted bold-italic marker
+ * text with an underline swash.
  */
 class PhantomView @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null, defStyle: Int = 0,
@@ -50,16 +57,25 @@ class PhantomView @JvmOverloads constructor(
         const val PHANTOM_GEARS = 4
         const val PHANTOM_NEXTCLAVE = 5
 
-        // barely-there: same opacity class as the home screen card
-        // watermarks, with a small lift so the artwork stays readable in
-        // the gaps between the opaque cards and around the list edges.
-        const val PHANTOM_ALPHA = 0.12f
+        // calibration ranges (percent), shared with the preference dialog
+        const val MAX_OPACITY_PERCENT = 60
+        const val MIN_SCALE_PERCENT = 40
+
+        // defaults used when nothing is persisted yet; 12% proved
+        // invisible in practice, 25% reads as a calm but noticeable
+        // watermark on the coal surfaces
+        const val DEFAULT_OPACITY_PERCENT = 25
+        const val DEFAULT_SCALE_PERCENT = 80
     }
 
-    // when set (preference dialog previews), overrides the persisted value
+    // when set (miniature swatches), overrides the persisted values
     var previewId: Int? = null
+    var previewOpacityPercent: Int? = null
+    var previewScalePercent: Int? = null
 
     private var phantomId = PHANTOM_OFF
+    private var opacityPercent = DEFAULT_OPACITY_PERCENT
+    private var scalePercent = DEFAULT_SCALE_PERCENT
     private var phantomColor = Color.WHITE
 
     private val graffitiPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -72,10 +88,39 @@ class PhantomView @JvmOverloads constructor(
         // decorative only
         contentDescription = null
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        phantomId = previewId ?: DataStore.backgroundPhantom
+        if (previewId != null || previewOpacityPercent != null ||
+            previewScalePercent != null
+        ) {
+            applyCalibration(
+                previewId ?: DataStore.backgroundPhantom,
+                previewOpacityPercent ?: DataStore.backgroundPhantomOpacity,
+                previewScalePercent ?: DataStore.backgroundPhantomScale,
+            )
+        } else {
+            applyCalibration(
+                DataStore.backgroundPhantom,
+                DataStore.backgroundPhantomOpacity,
+                DataStore.backgroundPhantomScale,
+            )
+        }
+    }
+
+    /**
+     * Live calibration from the preference dialog: updates the artwork
+     * immediately without touching DataStore.
+     */
+    fun setLive(id: Int, opacity: Int, scale: Int) {
+        applyCalibration(id, opacity, scale)
+        invalidate()
+    }
+
+    private fun applyCalibration(id: Int, opacity: Int, scale: Int) {
+        phantomId = id
+        opacityPercent = opacity.coerceIn(0, MAX_OPACITY_PERCENT)
+        scalePercent = scale.coerceIn(MIN_SCALE_PERCENT, 100)
         val base = context.getColorAttr(android.R.attr.textColorPrimary)
         phantomColor = Color.argb(
-            (255f * PHANTOM_ALPHA).roundToInt(),
+            (255f * opacityPercent / 100f).roundToInt(),
             Color.red(base), Color.green(base), Color.blue(base)
         )
     }
@@ -90,20 +135,20 @@ class PhantomView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        if (phantomId == PHANTOM_OFF) return
+        if (phantomId == PHANTOM_OFF || opacityPercent == 0) return
         val w = width
         val h = height
         if (w == 0 || h == 0) return
 
+        val scaleFraction = scalePercent / 100f
+
         val res = phantomRes(phantomId)
         if (res != null) {
             val drawable = AppCompatResources.getDrawable(context, res) ?: return
-            // centered square, 80% of the shorter side — a full phantom, not
+            // centered square sized by the scale knob — a full phantom, not
             // a corner icon — biased slightly above the middle so the
-            // floating action button does not sit on its densest part. With
-            // a packed list it reads through the card gaps; with a short
-            // list / empty group it shows whole.
-            val size = (minOf(w, h) * 0.80f).roundToInt()
+            // floating action button does not sit on its densest part.
+            val size = (minOf(w, h) * scaleFraction).roundToInt()
             val left = (w - size) / 2
             val top = ((h - size) * 0.42f).roundToInt()
             drawable.setBounds(left, top, left + size, top + size)
@@ -114,11 +159,12 @@ class PhantomView @JvmOverloads constructor(
         }
 
         if (phantomId == PHANTOM_NEXTCLAVE) {
-            // graffiti pass: bold italic marker text, tilted, with a swash
+            // graffiti pass: bold italic marker text, tilted, with a swash;
+            // 0.16f/0.8f keeps the old proportion at the default 80% scale
             canvas.save()
             canvas.rotate(-7f, w / 2f, h / 2f)
             graffitiPaint.color = phantomColor
-            graffitiPaint.textSize = w * 0.16f
+            graffitiPaint.textSize = w * 0.16f * scaleFraction / 0.8f
             val text = "NextClave"
             val tw = graffitiPaint.measureText(text)
             val x = (w - tw) / 2f
