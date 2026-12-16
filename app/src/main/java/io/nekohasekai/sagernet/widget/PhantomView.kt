@@ -17,29 +17,33 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.View
-import androidx.appcompat.content.res.AppCompatResources
-import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.ktx.getColorAttr
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
- * NextClave: the background phantom — one large decorative watermark drawn
- * OVER the profile list. The previous revision placed this view under the
- * FastScrollRecyclerView, but the card surfaces are nearly opaque, so on a
- * full list the artwork was visible only in the few-pixel gaps between
- * cards — effectively invisible. Now layout_group.xml stacks this view
- * ABOVE the list: the motif is drawn over the cards and the background
- * alike, like a paper watermark stamp. Tinted with the primary text color
- * at the calibrated opacity it never drowns the list content, and it is
- * not clickable/focusable, so touches pass straight through to the list.
+ * NextClave: the background phantom — a tiled marker-text watermark drawn
+ * OVER the profile list. Several tilted copies of the selected inscription
+ * cover the whole screen in a staggered grid, like a paper watermark
+ * pattern: a single centered mark looked bare, so the motif is now
+ * repeated. The grid adapts to the view size, which keeps the same look
+ * on the profiles screen, in the dialog preview and in the tiny settings
+ * swatches alike. The view is stacked ABOVE the list in
+ * layout_group.xml/layout_group_list.xml: the cards are nearly opaque, so
+ * under them the artwork was invisible. Tinted with the primary text
+ * color at the calibrated opacity it never drowns the list content, and
+ * it is not clickable/focusable, so touches pass straight through to the
+ * list.
  *
  * Selected in Settings -> "Background phantom" (see
  * BackgroundPhantomPreference), which also carries two calibration knobs:
- * opacity (how strong the artwork is drawn, percent) and scale (artwork
- * size relative to the shorter side of the view, percent). Both persisted
- * via DataStore; the dialog also drives this view live through
- * [setLive] so what you calibrate is what you get.
+ * opacity (how strong the artwork is drawn, percent) and scale
+ * (inscription size relative to the shorter side of the view, percent).
+ * Both persisted via DataStore; the dialog also drives this view live
+ * through [setLive] so what you calibrate is what you get.
  *
  * Store-driven views (the one on the profiles screen) re-read the
  * persisted values when they regain window focus (returning from the
@@ -48,27 +52,31 @@ import kotlin.math.roundToInt
  *
  * The phantom is fully static: no animation, no touch handling, not
  * clickable, not focusable — it never interferes with the main interface.
- * Rendering: four vector line-art/fill motifs (broken glass, city, forest,
- * gears) plus a graffiti "NextClave" drawn as tilted bold-italic marker
- * text with an underline swash.
+ * Rendering: every variant is bold-italic marker text drawn with a
+ * stroke-then-fill graffiti pass and an underline swash, repeated on a
+ * tilted (-7°) staggered grid. The old single-motif drawables (broken
+ * glass, city, forest, gears) are retired: nothing references them
+ * anymore, their files simply stay unused in the repo.
  */
 class PhantomView @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null, defStyle: Int = 0,
 ) : View(context, attrs, defStyle) {
 
     companion object {
-        // phantom ids, persisted as DataStore.backgroundPhantom
+        // phantom ids, persisted as DataStore.backgroundPhantom; the
+        // numeric values are stable, so a previously picked NextClave
+        // stays NextClave after the update
         const val PHANTOM_OFF = 0
-        const val PHANTOM_BROKEN_GLASS = 1
-        const val PHANTOM_CITY = 2
-        const val PHANTOM_FOREST = 3
-        const val PHANTOM_GEARS = 4
+        const val PHANTOM_VLESS_XHTTP = 1
+        const val PHANTOM_XRAY = 2
+        const val PHANTOM_DEAD_INTERNET = 3
+        const val PHANTOM_DONT_STALL = 4
         const val PHANTOM_NEXTCLAVE = 5
 
         // calibration ranges (percent), shared with the preference dialog.
         // Opacity up to 100 so the user can make it unmistakably visible;
-        // scale up to 120 lets the motif run slightly past the screen edge
-        // for a bolder watermark.
+        // scale up to 120 lets the inscriptions grow past their default
+        // footprint for a bolder watermark.
         const val MAX_OPACITY_PERCENT = 100
         const val MIN_SCALE_PERCENT = 40
         const val MAX_SCALE_PERCENT = 120
@@ -78,6 +86,37 @@ class PhantomView @JvmOverloads constructor(
         // clearly visible but calm watermark
         const val DEFAULT_OPACITY_PERCENT = 35
         const val DEFAULT_SCALE_PERCENT = 80
+
+        /**
+         * Marker inscription for every phantom id. All variants are text
+         * tiles now; these literals are exactly what is drawn on screen,
+         * so the dialog labels match the watermark word for word.
+         */
+        fun markerText(id: Int): String? = when (id) {
+            PHANTOM_VLESS_XHTTP -> "vless/xhttp"
+            PHANTOM_XRAY -> "xray"
+            PHANTOM_DEAD_INTERNET -> "мертвый интернет"
+            PHANTOM_DONT_STALL -> "не тупи в настройках"
+            PHANTOM_NEXTCLAVE -> "NextClave"
+            else -> null
+        }
+
+        // the whole grid is tilted by this angle and alternate rows are
+        // staggered by half a column pitch — the classic watermark flow
+        private const val MARKER_ROTATION_DEGREES = -7f
+
+        // base inscription size as a fraction of the shorter view side at
+        // the default 80% scale: large enough to read, small enough that
+        // several copies fit on one screen
+        private const val MARKER_SIZE_FACTOR = 0.115f
+
+        // horizontal/vertical breathing room between tiles, in fractions
+        // of the inscription size
+        private const val COLUMN_GAP_FACTOR = 0.75f
+        private const val ROW_GAP_FACTOR = 1.9f
+
+        // hard cap so no pathological size can spin the tiling loops forever
+        private const val MAX_TILES = 600
 
         // every store-driven (non-preview) view attached to a window; the
         // preference dialog notifies them all when the user applies new
@@ -105,7 +144,7 @@ class PhantomView @JvmOverloads constructor(
     private var scalePercent = DEFAULT_SCALE_PERCENT
     private var phantomColor = Color.WHITE
 
-    private val graffitiPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val markerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD_ITALIC)
         letterSpacing = 0.06f
     }
@@ -165,8 +204,9 @@ class PhantomView @JvmOverloads constructor(
 
     private fun applyCalibration(id: Int, opacity: Int, scale: Int) {
         // a corrupted id (older builds persisted the scale value into the
-        // id key, e.g. 106) must degrade to OFF — res == null would draw
-        // nothing while the dialog still showed a "reset" state
+        // id key, e.g. 106) must degrade to OFF — otherwise markerText()
+        // would return null and draw nothing while the dialog still
+        // showed a "reset" state
         phantomId = if (id in PHANTOM_OFF..PHANTOM_NEXTCLAVE) id else PHANTOM_OFF
         opacityPercent = opacity.coerceIn(0, MAX_OPACITY_PERCENT)
         scalePercent = scale.coerceIn(MIN_SCALE_PERCENT, MAX_SCALE_PERCENT)
@@ -177,64 +217,66 @@ class PhantomView @JvmOverloads constructor(
         )
     }
 
-    private fun phantomRes(id: Int): Int? = when (id) {
-        PHANTOM_BROKEN_GLASS -> R.drawable.phantom_broken_glass
-        PHANTOM_CITY -> R.drawable.phantom_city
-        PHANTOM_FOREST -> R.drawable.phantom_forest
-        PHANTOM_GEARS -> R.drawable.phantom_gears
-        else -> null
-    }
-
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (phantomId == PHANTOM_OFF || opacityPercent == 0) return
         val w = width
         val h = height
         if (w == 0 || h == 0) return
+        val text = markerText(phantomId) ?: return
 
         val scaleFraction = scalePercent / 100f
+        markerPaint.color = phantomColor
+        markerPaint.textSize =
+            minOf(w, h) * MARKER_SIZE_FACTOR * scaleFraction / 0.8f
 
-        val res = phantomRes(phantomId)
-        if (res != null) {
-            val drawable = AppCompatResources.getDrawable(context, res) ?: return
-            // centered square sized by the scale knob — a full phantom, not
-            // a corner icon — biased slightly above the middle so the
-            // floating action button does not sit on its densest part.
-            val size = (minOf(w, h) * scaleFraction).roundToInt()
-            val left = (w - size) / 2
-            val top = ((h - size) * 0.42f).roundToInt()
-            drawable.setBounds(left, top, left + size, top + size)
-            drawable.mutate()
-            drawable.setTint(phantomColor)
-            drawable.draw(canvas)
-            return
-        }
+        val textWidth = markerPaint.measureText(text)
+        val metrics = markerPaint.fontMetrics
+        val textHeight = metrics.descent - metrics.ascent
+        val colPitch = textWidth + markerPaint.textSize * COLUMN_GAP_FACTOR
+        val rowPitch = textHeight + markerPaint.textSize * ROW_GAP_FACTOR
 
-        if (phantomId == PHANTOM_NEXTCLAVE) {
-            // graffiti pass: bold italic marker text, tilted, with a swash;
-            // 0.16f/0.8f keeps the old proportion at the default 80% scale
-            canvas.save()
-            canvas.rotate(-7f, w / 2f, h / 2f)
-            graffitiPaint.color = phantomColor
-            graffitiPaint.textSize = w * 0.16f * scaleFraction / 0.8f
-            val text = "NextClave"
-            val tw = graffitiPaint.measureText(text)
-            val x = (w - tw) / 2f
-            val baseline = h * 0.52f
-            // marker outline
-            graffitiPaint.style = Paint.Style.STROKE
-            graffitiPaint.strokeWidth = w * 0.008f
-            graffitiPaint.strokeJoin = Paint.Join.ROUND
-            canvas.drawText(text, x, baseline, graffitiPaint)
-            // fill
-            graffitiPaint.style = Paint.Style.FILL
-            canvas.drawText(text, x, baseline, graffitiPaint)
-            // underline swash
-            graffitiPaint.style = Paint.Style.STROKE
-            graffitiPaint.strokeWidth = w * 0.006f
-            val swashY = baseline + w * 0.05f
-            canvas.drawLine(x, swashY, x + tw, swashY - w * 0.02f, graffitiPaint)
-            canvas.restore()
+        // extent that covers the whole view once the grid is tilted
+        val radians = Math.toRadians(MARKER_ROTATION_DEGREES.toDouble())
+        val cosA = abs(cos(radians)).toFloat()
+        val sinA = abs(sin(radians)).toFloat()
+        val needWidth = w * cosA + h * sinA
+        val needHeight = w * sinA + h * cosA
+        val left = (w - needWidth) / 2f
+        val top = (h - needHeight) / 2f
+
+        canvas.save()
+        canvas.rotate(MARKER_ROTATION_DEGREES, w / 2f, h / 2f)
+
+        // stroke-then-fill graffiti pass plus an underline swash, repeated
+        // on the tilted grid with staggered rows
+        var tiles = 0
+        var row = 0
+        var y = top - rowPitch / 2f
+        while (y < top + needHeight && tiles < MAX_TILES) {
+            val baseline = y - metrics.ascent
+            val stagger = if (row % 2 == 1) colPitch / 2f else 0f
+            var x = left - colPitch + stagger
+            while (x < left + needWidth && tiles < MAX_TILES) {
+                markerPaint.style = Paint.Style.STROKE
+                markerPaint.strokeWidth = markerPaint.textSize * 0.045f
+                markerPaint.strokeJoin = Paint.Join.ROUND
+                canvas.drawText(text, x, baseline, markerPaint)
+                markerPaint.style = Paint.Style.FILL
+                canvas.drawText(text, x, baseline, markerPaint)
+                markerPaint.style = Paint.Style.STROKE
+                markerPaint.strokeWidth = markerPaint.textSize * 0.03f
+                val swashY = baseline + markerPaint.textSize * 0.32f
+                canvas.drawLine(
+                    x, swashY, x + textWidth, swashY - markerPaint.textSize * 0.12f,
+                    markerPaint
+                )
+                x += colPitch
+                tiles++
+            }
+            y += rowPitch
+            row++
         }
+        canvas.restore()
     }
 }

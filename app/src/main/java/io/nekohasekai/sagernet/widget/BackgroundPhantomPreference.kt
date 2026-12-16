@@ -37,9 +37,11 @@ import io.nekohasekai.sagernet.ktx.dp2px
 import io.nekohasekai.sagernet.ktx.getColorAttr
 
 /**
- * NextClave: background phantom preference. Lets the user pick the large
- * watermark drawn over the profile list (PhantomView in layout_group.xml):
- * broken glass, city, forest, gears or the graffiti "NextClave", plus two
+ * NextClave: background phantom preference. Lets the user pick the tiled
+ * marker-text watermark drawn over the profile list (PhantomView in
+ * layout_group.xml/layout_group_list.xml): "vless/xhttp", "xray",
+ * "мертвый интернет", "не тупи в настройках" or the graffiti "NextClave"
+ * — several copies of the chosen inscription cover the screen — plus two
  * calibration knobs — visibility (draw opacity) and size. The dialog
  * carries a large live preview driven by a real PhantomView laid over
  * miniature fake cards: tapping a motif and dragging the knobs redraws it
@@ -65,10 +67,10 @@ class BackgroundPhantomPreference
     companion object {
         private val ROWS = listOf(
             Row(PhantomView.PHANTOM_OFF, R.string.background_phantom_off),
-            Row(PhantomView.PHANTOM_BROKEN_GLASS, R.string.background_phantom_broken_glass),
-            Row(PhantomView.PHANTOM_CITY, R.string.background_phantom_city),
-            Row(PhantomView.PHANTOM_FOREST, R.string.background_phantom_forest),
-            Row(PhantomView.PHANTOM_GEARS, R.string.background_phantom_gears),
+            Row(PhantomView.PHANTOM_VLESS_XHTTP, R.string.background_phantom_vless_xhttp),
+            Row(PhantomView.PHANTOM_XRAY, R.string.background_phantom_xray),
+            Row(PhantomView.PHANTOM_DEAD_INTERNET, R.string.background_phantom_dead_internet),
+            Row(PhantomView.PHANTOM_DONT_STALL, R.string.background_phantom_dont_stall),
             Row(PhantomView.PHANTOM_NEXTCLAVE, R.string.background_phantom_nextclave),
         )
 
@@ -128,7 +130,7 @@ class BackgroundPhantomPreference
 
         val index = DataStore.backgroundPhantom
         widgetFrame.addView(
-            if (index in PhantomView.PHANTOM_BROKEN_GLASS..PhantomView.PHANTOM_NEXTCLAVE) {
+            if (index in PhantomView.PHANTOM_VLESS_XHTTP..PhantomView.PHANTOM_NEXTCLAVE) {
                 honestSwatch(index)
             } else {
                 // OFF or a corrupted id (older builds persisted the scale
