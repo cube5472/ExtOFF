@@ -131,18 +131,13 @@ class ColorPickerPreference
             )
             flexWrap = FlexWrap.WRAP
             justifyContent = JustifyContent.SPACE_BETWEEN
-            val colors = context.resources.getIntArray(R.array.material_colors)
-            for ((i, color) in colors.withIndex()) {
-                val view = getImageViewAtColor(color, 64, 0).apply {
-                    setOnClickListener {
-                        persistInt(i + 1)
-                        dialog.dismiss()
-                        callChangeListener(i + 1)
-                    }
-                }
-                addView(view)
-            }
 
+            // NextClave: the material color grid (the "traffic light" — 20
+            // bright swatches mapping to themes RED..BLACK) is retired from
+            // this picker; the coal themes are the only choices now. Legacy
+            // persisted values (1..21) still resolve through Theme.getTheme()
+            // with their own styles untouched, so nothing breaks for an old
+            // install - the dialog simply no longer offers the bright set.
             // ExtPoint coal themes: black circle with colored outline
             val coalThemes = listOf(
                 io.nekohasekai.sagernet.utils.Theme.COAL_TURQUOISE to ContextCompat.getColor(context, R.color.coal_turquoise),
