@@ -38,6 +38,25 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
 
+        <!-- NextClave: background phantom — one large, translucent
+             watermark (broken glass / city / forest / gears / graffiti
+             NextClave, see widget/PhantomView.kt) drawn OVER the profile
+             list, like a paper stamp. This is the REAL profiles screen
+             (ConfigurationFragment: group tabs + pager); until now the
+             phantom only lived on layout_group.xml, which is the separate
+             "Groups" management screen, so it never showed here. The
+             profile cards are nearly opaque, so the watermark works as an
+             overlay above the pager: tinted with the primary text color it
+             stays readable and never blocks touches (not clickable, not
+             focusable — taps and scrolls pass straight through to the
+             list). Calibrated in Settings -> "Background phantom"
+             (visibility + size); applies instantly, no restart. -->
+        <io.nekohasekai.sagernet.widget.PhantomView
+            android:id="@+id/background_phantom"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no" />
+
         <!-- ExtPoint: narrow URL test counter, tap to cancel -->
         <TextView
             android:id="@+id/url_test_counter"
