@@ -32,6 +32,7 @@ import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.database.SubscriptionBean
 import io.nekohasekai.sagernet.fmt.AbstractBean
 import io.nekohasekai.sagernet.fmt.clashr.ClashRules
+import io.nekohasekai.sagernet.fmt.mieru.MieruBean
 import io.nekohasekai.sagernet.fmt.shadowsocks.parseShadowsocksConfig
 import io.nekohasekai.sagernet.fmt.wireguard.parseWireGuardConfig
 import io.nekohasekai.sagernet.ktx.*
@@ -51,6 +52,14 @@ import java.util.regex.Pattern
 
 @Suppress("EXPERIMENTAL_API_USAGE")
 object RawUpdater : GroupUpdater() {
+
+    // NextClave: some panels hand the mieru node out only to mihomo-core
+    // clients: a mihomo/1.19.x or clash.meta/1.19.x User-Agent receives a
+    // Clash YAML whose proxies: list contains the mieru node, while other
+    // User-Agents (ours included) receive a share-link list without any
+    // mieru:// entry at all. The complement fetch below presents such a UA
+    // once per update when needed; keep it a current mihomo-core version.
+    private const val MIERU_COMPLEMENT_USER_AGENT = "mihomo/1.19.2"
 
     override suspend fun doUpdate(
         proxyGroup: ProxyGroup,
@@ -116,8 +125,44 @@ object RawUpdater : GroupUpdater() {
             // routing-only Clash configs (rules without proxies:) are still
             // registered even when the subscription yields no profiles
             ClashRules.onSubscriptionContent(response.contentString)
-            proxies = parseRaw(response.contentString)
-                ?: error(app.getString(R.string.no_proxies_found))
+            proxies = parseRaw(response.contentString).orEmpty()
+
+            // NextClave: mieru complement — a panel may publish the mieru node
+            // only to mihomo-core User-Agents (a Clash YAML proxies entry) and
+            // never emit mieru:// share links, so mieru would stay invisible no
+            // matter how well the app parses it. When the primary response
+            // produced no mieru profile, re-fetch once with a mihomo UA and
+            // merge in the mieru nodes that are not already present; mieru then
+            // imports exactly like every other protocol. A failed or empty
+            // complement fetch never fails the subscription update.
+            if (proxies.none { it is MieruBean }) {
+                try {
+                    val complementResponse = Libexclavecore.newHttpClient().apply {
+                        if (SagerNet.started && DataStore.startedProfile > 0) {
+                            useUDS(SagerNet.deviceStorage.noBackupFilesDir.toString() + "/ipc.sock")
+                        }
+                    }.newRequest().apply {
+                        setURL(subscription.link)
+                        setUserAgent(MIERU_COMPLEMENT_USER_AGENT)
+                    }.execute()
+                    val complementMieru = parseRaw(complementResponse.contentString)
+                        .orEmpty()
+                        .filterIsInstance<MieruBean>()
+                    val existingNames = proxies.mapTo(HashSet()) { it.displayName() }
+                    val merged = complementMieru.filter { existingNames.add(it.displayName()) }
+                    if (merged.isNotEmpty()) {
+                        proxies = proxies + merged
+                        Logs.i("NextClave: mieru complement fetch added ${merged.size} node(s): " +
+                            merged.joinToString(", ") { it.displayName() })
+                    }
+                } catch (e: Exception) {
+                    Logs.w("NextClave: mieru complement fetch failed: ${e.message}")
+                }
+            }
+
+            if (proxies.isEmpty()) {
+                error(app.getString(R.string.no_proxies_found))
+            }
 
             // NextClave: panel metadata (Throne's SubscriptionMetadata) —
             // Subscription-UserInfo quota/expiry, Profile-Title, Announce and
