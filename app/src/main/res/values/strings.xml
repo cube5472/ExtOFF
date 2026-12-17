@@ -24,12 +24,14 @@
     <string name="interface_palette_ember">Ember</string>
     <string name="interface_palette_moonstone">Moonstone</string>
     <string name="background_phantom">Background phantom</string>
-    <string name="background_phantom_sum">Translucent marker inscriptions tiled over the profile list: vless/xhttp, xray, мертвый интернет, не тупи в настройках or NextClave; never blocks touches</string>
+    <string name="background_phantom_sum">Translucent marker inscriptions tiled over the profile list: vless/xhttp, xray, мертвый интернет, не тупи в настройках, хуевый прокси, люблю Яндекс or NextClave; never blocks touches</string>
     <string name="background_phantom_off">Off</string>
     <string name="background_phantom_vless_xhttp">vless/xhttp</string>
     <string name="background_phantom_xray">xray</string>
     <string name="background_phantom_dead_internet">мертвый интернет</string>
     <string name="background_phantom_dont_stall">не тупи в настройках</string>
+    <string name="background_phantom_crappy_proxy">хуевый прокси</string>
+    <string name="background_phantom_love_yandex">люблю Яндекс</string>
     <string name="background_phantom_broken_glass">Broken glass</string>
     <string name="background_phantom_city">City</string>
     <string name="background_phantom_forest">Forest</string>

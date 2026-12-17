@@ -40,7 +40,8 @@ import io.nekohasekai.sagernet.ktx.getColorAttr
  * NextClave: background phantom preference. Lets the user pick the tiled
  * marker-text watermark drawn over the profile list (PhantomView in
  * layout_group.xml/layout_group_list.xml): "vless/xhttp", "xray",
- * "мертвый интернет", "не тупи в настройках" or the graffiti "NextClave"
+ * "мертвый интернет", "не тупи в настройках", "хуевый прокси",
+ * "люблю Яндекс" or the graffiti "NextClave"
  * — several copies of the chosen inscription cover the screen — plus two
  * calibration knobs — visibility (draw opacity) and size. The dialog
  * carries a large live preview driven by a real PhantomView laid over
@@ -71,6 +72,8 @@ class BackgroundPhantomPreference
             Row(PhantomView.PHANTOM_XRAY, R.string.background_phantom_xray),
             Row(PhantomView.PHANTOM_DEAD_INTERNET, R.string.background_phantom_dead_internet),
             Row(PhantomView.PHANTOM_DONT_STALL, R.string.background_phantom_dont_stall),
+            Row(PhantomView.PHANTOM_CRAPPY_PROXY, R.string.background_phantom_crappy_proxy),
+            Row(PhantomView.PHANTOM_LOVE_YANDEX, R.string.background_phantom_love_yandex),
             Row(PhantomView.PHANTOM_NEXTCLAVE, R.string.background_phantom_nextclave),
         )
 
@@ -130,7 +133,7 @@ class BackgroundPhantomPreference
 
         val index = DataStore.backgroundPhantom
         widgetFrame.addView(
-            if (index in PhantomView.PHANTOM_VLESS_XHTTP..PhantomView.PHANTOM_NEXTCLAVE) {
+            if (index in PhantomView.PHANTOM_VLESS_XHTTP..PhantomView.PHANTOM_LOVE_YANDEX) {
                 honestSwatch(index)
             } else {
                 // OFF or a corrupted id (older builds persisted the scale
@@ -252,7 +255,7 @@ class BackgroundPhantomPreference
         // this key, e.g. 106) must open the dialog with "Off" selected,
         // never with nothing highlighted
         currentId = DataStore.backgroundPhantom
-            .takeIf { it in PhantomView.PHANTOM_OFF..PhantomView.PHANTOM_NEXTCLAVE }
+            .takeIf { it in PhantomView.PHANTOM_OFF..PhantomView.PHANTOM_LOVE_YANDEX }
             ?: PhantomView.PHANTOM_OFF
         currentOpacity = DataStore.backgroundPhantomOpacity
             .coerceIn(0, PhantomView.MAX_OPACITY_PERCENT)

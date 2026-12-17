@@ -96,12 +96,14 @@
     <string name="interface_palette_ember">Уголёк</string>
     <string name="interface_palette_moonstone">Лунный камень</string>
     <string name="background_phantom">Фоновый значок</string>
-    <string name="background_phantom_sum">Полупрозрачные надписи, размноженные по всему списку профилей: vless/xhttp, xray, мертвый интернет, не тупи в настройках или NextClave; нажатиям не мешает</string>
+    <string name="background_phantom_sum">Полупрозрачные надписи, размноженные по всему списку профилей: vless/xhttp, xray, мертвый интернет, не тупи в настройках, хуевый прокси, люблю Яндекс или NextClave; нажатиям не мешает</string>
     <string name="background_phantom_off">Выключен</string>
     <string name="background_phantom_vless_xhttp">vless/xhttp</string>
     <string name="background_phantom_xray">xray</string>
     <string name="background_phantom_dead_internet">мертвый интернет</string>
     <string name="background_phantom_dont_stall">не тупи в настройках</string>
+    <string name="background_phantom_crappy_proxy">хуевый прокси</string>
+    <string name="background_phantom_love_yandex">люблю Яндекс</string>
     <string name="background_phantom_broken_glass">Разбитое стекло</string>
     <string name="background_phantom_city">Город</string>
     <string name="background_phantom_forest">Лес</string>
