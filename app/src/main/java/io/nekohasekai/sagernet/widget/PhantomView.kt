@@ -18,7 +18,6 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.util.AttributeSet
-import android.util.LruCache
 import android.view.View
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.ktx.getColorAttr
@@ -65,20 +64,14 @@ import kotlin.math.sin
  * Performance: the full grid of stroked text is far too expensive to
  * rasterize on every frame the framework happens to ask for — during a
  * list fling that stuttered the whole screen (and visibly bounced the
- * connection button). Store-driven screens (the profiles overlay) render
- * the grid ONCE into a cached ALPHA_8 mask (1 byte per pixel) and
- * [onDraw] only blits that mask with a tint paint. The mask lives in a
- * shared process-wide LruCache keyed by (variant, opacity, scale, size):
- * views recreated by rotation or theme switches find their mask already
- * rendered, several same-sized views share one bitmap, and evicted masks
- * release their memory automatically — no per-view bitmap that outlives
- * its usefulness. Live previews (the calibration dialog and its swatches)
- * take the opposite path: they paint the grid straight onto the canvas,
- * so dragging the calibration knobs re-issues pure draw calls and never
- * allocates or rasterizes a bitmap (the previous per-view cache built a
- * fresh preview mask on every SeekBar tick and let the old ones pile up
- * for the garbage collector). Both paths share one [paintGrid] body, so
- * the stroke/fill/swash artwork is defined exactly once.
+ * connection button). The watermark is therefore rendered ONCE into a
+ * cached ALPHA_8 mask (1 byte per pixel) and [onDraw] only blits that
+ * mask with a tint paint. The mask is rebuilt only when the view size
+ * leaves a small tolerance or the selection/calibration changes, so
+ * scrolling, focus changes and re-draws never re-rasterize text. An
+ * ALPHA_8 mask keeps the memory at ~1/4 of a full ARGB bitmap, and the
+ * calibrated opacity is baked into the mask so the tinted blit reproduces
+ * the direct draw pixel-for-pixel.
  */
 class PhantomView @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null, defStyle: Int = 0,
@@ -149,25 +142,6 @@ class PhantomView @JvmOverloads constructor(
         // re-rendered crisply once the size settles past it
         private const val CACHE_SIZE_TOLERANCE_PX = 24
 
-        // shared mask cache budget: an ALPHA_8 mask costs width*height
-        // bytes (~2.6 MB full-screen on a 1080x2400 phone), so this fixed
-        // budget keeps a couple of full-screen masks plus the settings
-        // swatch alive and can never grow unbounded
-        private const val MASK_CACHE_MAX_BYTES = 4 * 1024 * 1024
-
-        // cache key: views with identical variant/calibration AND size
-        // share one mask instead of each holding a private copy
-        private data class MaskKey(
-            val id: Int, val opacity: Int, val scale: Int, val w: Int, val h: Int,
-        )
-
-        // process-wide mask store. Evicted entries simply lose their last
-        // reference — no recycle() calls, so a bitmap can never be
-        // recycled while another view is still blitting it
-        private val maskCache = object : LruCache<MaskKey, Bitmap>(MASK_CACHE_MAX_BYTES) {
-            override fun sizeOf(key: MaskKey, value: Bitmap): Int = value.byteCount
-        }
-
         // every store-driven (non-preview) view attached to a window; the
         // preference dialog notifies them all when the user applies new
         // calibration values
@@ -205,6 +179,12 @@ class PhantomView @JvmOverloads constructor(
     // calibrated alpha, so the paint supplies pure color
     private val tintPaint = Paint(Paint.FILTER_BITMAP_FLAG)
 
+    // cached watermark: an ALPHA_8 mask rendered once by [buildMask],
+    // blitted by [onDraw] instead of re-rasterizing stroked text
+    private var cacheMask: Bitmap? = null
+    private var cacheId = Int.MIN_VALUE
+    private var cacheOpacity = -1
+    private var cacheScale = -1
     private val drawRect = Rect()
 
     override fun onAttachedToWindow() {
@@ -277,47 +257,43 @@ class PhantomView @JvmOverloads constructor(
             Color.red(phantomColor), Color.green(phantomColor),
             Color.blue(phantomColor)
         )
-        // a store-driven view turned off/fully transparent renders nothing:
-        // hand the mask memory back right away instead of waiting for LRU
-        // pressure — the next visible calibration rebuilds it on demand.
-        // Preview views (dialog/swatches) never touch the shared cache:
-        // they do not use masks at all, and their live knob state must not
-        // evict the mask the profiles screen is still blitting behind the
-        // dialog
-        if (isStoreDriven && (phantomId == PHANTOM_OFF || opacityPercent == 0)) {
-            maskCache.evictAll()
+        // an off/fully transparent phantom must not hold a fullscreen
+        // cached mask; the next visible calibration rebuilds it
+        if (phantomId == PHANTOM_OFF || opacityPercent == 0) {
+            cacheMask = null
+            cacheId = Int.MIN_VALUE
         }
     }
 
     /**
-     * Return the shared cached watermark mask, rebuilding it when missing.
-     * Masks with the same variant/calibration and a size within
-     * [CACHE_SIZE_TOLERANCE_PX] are reused stretched, so transient
-     * relayouts never trigger a re-rasterize. Returns null only if
-     * allocation fails; callers then simply draw nothing this frame.
+     * Return the cached watermark mask, rebuilding it when it is missing
+     * or stale (different selection/calibration, or the view size moved
+     * past [CACHE_SIZE_TOLERANCE_PX]). Returns null only if allocation
+     * fails; callers then simply draw nothing this frame.
      */
     private fun obtainMask(w: Int, h: Int): Bitmap? {
-        val key = MaskKey(phantomId, opacityPercent, scalePercent, w, h)
-        maskCache.get(key)?.let { return it }
-        for ((near, bmp) in maskCache.snapshot()) {
-            if (near.id == phantomId && near.opacity == opacityPercent &&
-                near.scale == scalePercent &&
-                abs(near.w - w) <= CACHE_SIZE_TOLERANCE_PX &&
-                abs(near.h - h) <= CACHE_SIZE_TOLERANCE_PX
-            ) {
-                return bmp
-            }
+        val cached = cacheMask
+        if (cached != null &&
+            cacheId == phantomId && cacheOpacity == opacityPercent &&
+            cacheScale == scalePercent &&
+            abs(cached.width - w) <= CACHE_SIZE_TOLERANCE_PX &&
+            abs(cached.height - h) <= CACHE_SIZE_TOLERANCE_PX
+        ) {
+            return cached
         }
         val built = buildMask(w, h) ?: return null
-        maskCache.put(key, built)
+        cacheMask = built
+        cacheId = phantomId
+        cacheOpacity = opacityPercent
+        cacheScale = scalePercent
         return built
     }
 
     /**
      * Render the whole tilted tile grid ONCE into an ALPHA_8 mask. The
      * calibrated opacity is baked into the mask (paint alpha), so the
-     * tinted blit in [onDraw] reproduces the direct draw pixel-for-pixel —
-     * including the stroke/fill alpha stacking.
+     * tinted blit in [onDraw] reproduces the previous direct draw
+     * pixel-for-pixel — including the stroke/fill alpha stacking.
      */
     private fun buildMask(w: Int, h: Int): Bitmap? {
         val text = markerText(phantomId) ?: return null
@@ -326,21 +302,8 @@ class PhantomView @JvmOverloads constructor(
         } catch (e: OutOfMemoryError) {
             return null
         }
-        paintGrid(Canvas(mask), text, 255, 255, 255, Color.alpha(phantomColor))
-        return mask
-    }
-
-    /**
-     * The artwork itself, drawn by both render paths: bold-italic marker
-     * text with a stroke-then-fill graffiti pass and an underline swash,
-     * repeated on the tilted (-7°) staggered grid. (r, g, b, alpha) carry
-     * the target color — the mask bakes white with the calibrated alpha,
-     * while the direct preview paints the real tinted color.
-     */
-    private fun paintGrid(canvas: Canvas, text: String, r: Int, g: Int, b: Int, alpha: Int) {
-        val w = width
-        val h = height
-        markerPaint.color = Color.argb(alpha, r, g, b)
+        val maskCanvas = Canvas(mask)
+        markerPaint.color = Color.argb(Color.alpha(phantomColor), 255, 255, 255)
         markerPaint.textSize =
             minOf(w, h) * MARKER_SIZE_FACTOR * (scalePercent / 100f) / 0.8f
 
@@ -359,8 +322,8 @@ class PhantomView @JvmOverloads constructor(
         val left = (w - needWidth) / 2f
         val top = (h - needHeight) / 2f
 
-        canvas.save()
-        canvas.rotate(MARKER_ROTATION_DEGREES, w / 2f, h / 2f)
+        maskCanvas.save()
+        maskCanvas.rotate(MARKER_ROTATION_DEGREES, w / 2f, h / 2f)
 
         // stroke-then-fill graffiti pass plus an underline swash, repeated
         // on the tilted grid with staggered rows
@@ -375,13 +338,13 @@ class PhantomView @JvmOverloads constructor(
                 markerPaint.style = Paint.Style.STROKE
                 markerPaint.strokeWidth = markerPaint.textSize * 0.045f
                 markerPaint.strokeJoin = Paint.Join.ROUND
-                canvas.drawText(text, x, baseline, markerPaint)
+                maskCanvas.drawText(text, x, baseline, markerPaint)
                 markerPaint.style = Paint.Style.FILL
-                canvas.drawText(text, x, baseline, markerPaint)
+                maskCanvas.drawText(text, x, baseline, markerPaint)
                 markerPaint.style = Paint.Style.STROKE
                 markerPaint.strokeWidth = markerPaint.textSize * 0.03f
                 val swashY = baseline + markerPaint.textSize * 0.32f
-                canvas.drawLine(
+                maskCanvas.drawLine(
                     x, swashY, x + textWidth, swashY - markerPaint.textSize * 0.12f,
                     markerPaint
                 )
@@ -391,7 +354,8 @@ class PhantomView @JvmOverloads constructor(
             y += rowPitch
             row++
         }
-        canvas.restore()
+        maskCanvas.restore()
+        return mask
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -400,33 +364,17 @@ class PhantomView @JvmOverloads constructor(
         val w = width
         val h = height
         if (w == 0 || h == 0) return
-        val text = markerText(phantomId) ?: return
 
-        if (isStoreDriven) {
-            // persistent screens: one blit of the shared cached mask, no
-            // text rasterization on the hot path
-            val mask = obtainMask(w, h) ?: return
-            tintPaint.color = phantomRgb
-            if (mask.width == w && mask.height == h) {
-                // hot path: one blit, no text rasterization
-                canvas.drawBitmap(mask, 0f, 0f, tintPaint)
-            } else {
-                // size wobbled within the tolerance: stretch the cached
-                // mask, it is re-rendered crisply once the size settles
-                // past it
-                drawRect.set(0, 0, w, h)
-                canvas.drawBitmap(mask, null, drawRect, tintPaint)
-            }
+        val mask = obtainMask(w, h) ?: return
+        tintPaint.color = phantomRgb
+        if (mask.width == w && mask.height == h) {
+            // hot path: one blit, no text rasterization
+            canvas.drawBitmap(mask, 0f, 0f, tintPaint)
         } else {
-            // live previews (the calibration dialog and its swatches):
-            // paint straight onto the canvas — dragging the calibration
-            // knobs re-issues pure draw calls and never allocates or
-            // rasterizes a bitmap
-            paintGrid(
-                canvas, text,
-                Color.red(phantomRgb), Color.green(phantomRgb), Color.blue(phantomRgb),
-                Color.alpha(phantomColor),
-            )
+            // size wobbled within the tolerance: stretch the cached mask,
+            // it is re-rendered crisply once the size settles past it
+            drawRect.set(0, 0, w, h)
+            canvas.drawBitmap(mask, null, drawRect, tintPaint)
         }
     }
 }
