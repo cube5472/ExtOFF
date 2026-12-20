@@ -1,0 +1,73 @@
+diff -ruN a/app/memlimit_nc.go b/app/memlimit_nc.go
+--- a/app/memlimit_nc.go	1970-01-01 00:00:00.000000000 +0000
++++ b/app/memlimit_nc.go	2026-12-20 04:41:26.200254005 +0000
+@@ -0,0 +1,69 @@
++// NextClave (NC_MEMLIMIT): keep the VPN process' resident set sane on
++// Android. The stock Go runtime policy is tuned for throughput servers:
++// GOGC=100 lets the heap double between collections, and freed pages are
++// handed back to the OS lazily by the background scavenger. In this core
++// every piped connection moves data through 16 KB buffers (common/buf:
++// Size = 16384) taken from per-P pools, and the QUIC-based transports
++// (hysteria2 / tuic / masque / xdrive) keep their own frame-buffer pools,
++// which grow to the PEAK demand and stay there. After a burst (speed test,
++// torrent swarm, batch URL test) Android battery stats then show the
++// background VPN process sitting on hundreds of megabytes "constantly"
++// (avg 536 MB / max 684 MB on the reference device) even though the live
++// heap is far smaller.
++//
++// This file switches the runtime to a phone-friendly policy the moment
++// libgojni.so is loaded (package init; pure runtime/debug tuning, no
++// functional change to proxying):
++//   1. GOGC 50 - collect at 50% heap growth: heap goal is 1.5x live heap
++//      instead of 2x live heap;
++//   2. a soft memory limit of 512 MiB - an extreme-peak backstop: past it
++//      the GC works harder instead of letting RSS balloon (Go's GC CPU
++//      limiter bounds the cost; a live heap below the limit is unaffected);
++//   3. debug.FreeOSMemory() every 10 minutes - a full GC plus scavenge, so
++//      freed buffers are returned to the OS promptly instead of decaying on
++//      the scavenger's own schedule.
++//
++// bin/lib/core/build.sh fails the build unless the NC_MEMLIMIT marker is
++// present inside the produced libgojni.so.
++//
++// Copyright (C) 2026 NextClave
++// SPDX-License-Identifier: GPL-3.0-or-later
++
++package app
++
++import (
++	"fmt"
++	"os"
++	"runtime/debug"
++	"sync"
++	"time"
++)
++
++const (
++	ncMemGogc          = 50
++	ncMemLimitBytes    = int64(512) << 20
++	ncMemScavengeEvery = 10 * time.Minute
++)
++
++var ncMemOnce sync.Once
++
++// ncMemoryPolicy applies the runtime tuning exactly once per process.
++func ncMemoryPolicy() {
++	ncMemOnce.Do(func() {
++		debug.SetGCPercent(ncMemGogc)
++		debug.SetMemoryLimit(ncMemLimitBytes)
++		go func() {
++			for {
++				time.Sleep(ncMemScavengeEvery)
++				debug.FreeOSMemory()
++			}
++		}()
++		fmt.Fprintf(os.Stderr,
++			"[NC_MEMLIMIT] heap policy active: GOGC=%d memoryLimit=%dMiB freeOSMemory=%s\n",
++			ncMemGogc, ncMemLimitBytes>>20, ncMemScavengeEvery)
++	})
++}
++
++func init() {
++	ncMemoryPolicy()
++}

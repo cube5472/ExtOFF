@@ -152,6 +152,21 @@ if [ ! -f "$PATCH_FILE11" ]; then
   echo "ERROR: $PATCH_FILE11 not found" >&2
   exit 1
 fi
+# NextClave (NC_MEMLIMIT): the phone-friendly Go heap policy. The stock
+# runtime policy (GOGC=100 + lazy scavenge) leaves the background VPN process
+# sitting on hundreds of MB of retained 16 KB copy buffers and QUIC frame
+# pools after every burst (Android battery stats: avg 536 MB, max 684 MB, of
+# which the app's own UI process contributes well under 1 MB). The patch
+# adds one self-contained Go file (app/memlimit_nc.go, package init) that
+# sets GOGC=50, a 512 MiB soft memory limit and a 10-minute
+# debug.FreeOSMemory() sweep - no existing core file is touched, so it
+# survives core pin bumps unconditionally. Verified inside libgojni.so by
+# bin/lib/core/build.sh (NC_MEMLIMIT marker guard).
+PATCH_FILE12="core-memlimit.patch"
+if [ ! -f "$PATCH_FILE12" ]; then
+  echo "ERROR: $PATCH_FILE12 not found" >&2
+  exit 1
+fi
 # 1. Temporarily strip the replace directive so `go mod download` fetches the
 #    pinned upstream module into the module cache.
 cp go.mod go.mod.with-replace
@@ -190,6 +205,9 @@ patch -d core-patched -p1 --forward < "$PATCH_FILE10"
 # NextClave (NC_XDRIVE): the XDRIVE transport (last: additive, no overlap
 # with the patches above).
 patch -d core-patched -p1 --forward < "$PATCH_FILE11"
+# NextClave (NC_MEMLIMIT): the heap policy file (last, additive, no overlap
+# with any patch above).
+patch -d core-patched -p1 --forward < "$PATCH_FILE12"
 
 # 5. Sanity check: the patched tree must contain the new features.
 #    -F (fixed strings) is REQUIRED here: the signature contains "[]int32",
@@ -221,6 +239,10 @@ grep -qF 'func (c *XDriveConfig) Build()' core-patched/infra/conf/v4/xdrive.go
 grep -qF 'ProtocolName: "xdrive"' core-patched/infra/conf/v4/transport_internet.go
 grep -qF 'func UseBBR' core-patched/transport/internet/hysteria/congestion/utils.go
 grep -qF 'func TryDefaultHeadersWith' core-patched/common/utils/browser.go
+# NextClave (NC_MEMLIMIT): the heap policy must be staged after patching.
+test -f core-patched/app/memlimit_nc.go
+grep -qF 'debug.SetMemoryLimit(ncMemLimitBytes)' core-patched/app/memlimit_nc.go
+grep -qF 'debug.SetGCPercent(ncMemGogc)' core-patched/app/memlimit_nc.go
 
 # 7. NextClave (NC_AWG) hotfix: vendor a one-file fix for amneziawg-go
 #    v3.1.20260828. Upstream reuses pooled outbound elements whose transport

@@ -38,7 +38,13 @@ if ! unzip -p libexclavecore.aar '*libgojni.so' | grep -aq "writeByLengths"; the
   unzip -l libexclavecore.aar | grep libgojni >&2 || true
   exit 1
 fi
-echo ">> OK: UrlTest patch + NoDPI disorder + byte-length finalmask verified inside libgojni.so"
+if ! unzip -p libexclavecore.aar '*libgojni.so' | grep -aq "NC_MEMLIMIT"; then
+  echo ">> FAIL: NC_MEMLIMIT heap policy NOT found in libgojni.so -" >&2
+  echo ">> core-memlimit.patch was not applied (stage_core_patch.sh). Abort." >&2
+  unzip -l libexclavecore.aar | grep libgojni >&2 || true
+  exit 1
+fi
+echo ">> OK: UrlTest patch + NoDPI disorder + byte-length finalmask + NC_MEMLIMIT heap policy verified inside libgojni.so"
 
 mkdir -p "$PROJECT/app/libs"
 cp -f libexclavecore.aar "$PROJECT/app/libs"
