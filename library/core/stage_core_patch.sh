@@ -158,10 +158,15 @@ fi
 # pools after every burst (Android battery stats: avg 536 MB, max 684 MB, of
 # which the app's own UI process contributes well under 1 MB). The patch
 # adds one self-contained Go file (app/memlimit_nc.go, package init) that
-# sets GOGC=50, a 512 MiB soft memory limit and a 10-minute
+# sets GOGC=30, a 512 MiB soft memory limit and a 5-minute
 # debug.FreeOSMemory() sweep - no existing core file is touched, so it
-# survives core pin bumps unconditionally. Verified inside libgojni.so by
-# bin/lib/core/build.sh (NC_MEMLIMIT marker guard).
+# survives core pin bumps unconditionally. fix13 additionally trims the heap
+# on every VPN stop / profile switch (V2RayInstance.Close ->
+# debug.FreeOSMemory in patched/libexclavecore/v2ray.go) so the peak working
+# set of the burst that just ended is returned to the OS immediately.
+# Verified inside libgojni.so by bin/lib/core/build.sh (NC_MEMLIMIT marker
+# guard) and linked into the bind by patched/libexclavecore/
+# nc_memlimit_link.go (nothing else imports the top-level app package).
 PATCH_FILE12="core-memlimit.patch"
 if [ ! -f "$PATCH_FILE12" ]; then
   echo "ERROR: $PATCH_FILE12 not found" >&2

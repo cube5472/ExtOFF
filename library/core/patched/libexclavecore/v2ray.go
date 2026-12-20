@@ -225,6 +225,14 @@ func (instance *V2RayInstance) Close() error {
 		instance.statsManager = nil
 		instance.observatory = nil
 		instance.started = false
+		// NextClave (NC_MEMLIMIT): the burst that just ended left its peak
+		// working set in the buffer pools as unreferenced garbage; a full
+		// GC + scavenge hands those pages straight back to the OS now,
+		// instead of leaving the peak RSS on screen until the next periodic
+		// sweep (see app/memlimit_nc.go, core-memlimit.patch). The VPN is
+		// stopping or switching profiles here, so the few ms of GC cost are
+		// free and nothing about the (already closed) connections changes.
+		debug.FreeOSMemory()
 	}
 	return nil
 }
@@ -243,13 +251,13 @@ func (instance *V2RayInstance) dial(ctx context.Context, destination net.Destina
 }
 
 /*func (instance *V2RayInstance) dialUDP(ctx context.Context) (net.PacketConn, error) {
-	if instance.closed {
-		return nil, errors.New("instance closed")
-	}
-	if !instance.started {
-		return nil, errors.New("instance not started")
-	}
-	return core.DialUDP(ctx, instance.core)
+        if instance.closed {
+                return nil, errors.New("instance closed")
+        }
+        if !instance.started {
+                return nil, errors.New("instance not started")
+        }
+        return core.DialUDP(ctx, instance.core)
 }*/
 
 func (instance *V2RayInstance) dialUDP(ctx context.Context, destination net.Destination, timeout time.Duration) (net.PacketConn, error) {
