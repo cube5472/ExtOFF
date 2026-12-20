@@ -38,6 +38,7 @@ import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.fmt.Alerts
 import io.nekohasekai.sagernet.fmt.TAG_SOCKS
+import io.nekohasekai.sagernet.fmt.clashr.ClashRules
 import io.nekohasekai.sagernet.ktx.*
 import io.nekohasekai.sagernet.plugin.PluginManager
 import io.nekohasekai.sagernet.utils.PackageCache
@@ -423,6 +424,12 @@ class BaseService {
             runOnMainDispatcher {
                 data.connectingJob?.cancelAndJoin() // ensure stop connecting first
                 killProcesses()
+                // NextClave: the connection is fully gone — release the
+                // parsed clash-r rule base memos (a full rule base parses
+                // to tens of MB of Gson objects; keeping it while
+                // disconnected serves nothing). The next connection just
+                // re-reads the stored files in one background disk pass.
+                runCatching { ClashRules.releaseMemos() }
                 // we use a coroutineScope here to allow clean-up in parallel
                 coroutineScope {
                     val data = data

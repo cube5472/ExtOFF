@@ -213,6 +213,23 @@ object ClashRules {
 
     private fun JsonObject.size(): Int = entrySet().size
 
+    /**
+     * NextClave: drop the parsed rules/provider memos. A full clash-r rule
+     * base parses to tens of megabytes of Gson objects, and the memos only
+     * exist to speed up config rebuilds while the service is running.
+     * Called when the VPN service fully stops: holding the whole parsed
+     * rule base while disconnected serves nothing, and the next connection
+     * simply re-reads and re-parses the stored files (one disk pass per
+     * session, off the UI thread). Safe against concurrent config builds:
+     * a build that observes a cleared memo just repopulates it from disk.
+     */
+    @Synchronized
+    fun releaseMemos() {
+        memoRules = null
+        memoFrags.clear()
+        Log.d(TAG, "clash-r: parsed rule memos released")
+    }
+
     private fun JsonArray.hasString(s: String): Boolean =
         any { it is com.google.gson.JsonPrimitive && it.asString == s }
 

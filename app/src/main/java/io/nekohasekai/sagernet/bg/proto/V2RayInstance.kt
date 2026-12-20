@@ -157,6 +157,19 @@ abstract class V2RayInstance(
             }
         }
         v2rayPoint.start()
+
+        // NextClave: the full JSON config string — with the clash-r rule
+        // bases injected it can be several megabytes — has been consumed by
+        // loadConfig() and is never read again afterwards. Release it so a
+        // running connection stops holding a redundant copy of the whole
+        // ruleset in the Java heap for its entire lifetime (every profile
+        // switch used to keep one more copy alive until the old instance
+        // closed). All other fields stay alive: ports, tags, chain index,
+        // observatory tags, ws/sh flags. The DEBUG dumps that print
+        // config.config (ProxyInstance.init, V2RayTestInstance.buildConfig)
+        // run strictly before this line.
+        config.config = ""
+
         if (config.requireWs) {
             val url = "http://" + joinHostPort(LOCALHOST, config.wsPort) + "/"
             runOnMainDispatcher {
