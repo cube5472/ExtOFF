@@ -698,7 +698,28 @@ object ClashRules {
         }
     }
 
+    /**
+     * NextClave (fix16): build the routing rules, then immediately release
+     * the parsed rule-base memos. The memos only speed up repeated config
+     * rebuilds, and the config is not rebuilt again until the next connect
+     * or profile switch — holding the full parsed base (tens of MB of Gson
+     * objects for a big seed like oisd_big with 200k domains) for the
+     * whole connected lifetime serves nothing. Unlike the stop-only
+     * release in BaseService (fix15), this runs on EVERY build, so a
+     * running connection no longer keeps the parsed base alive at all.
+     * Safe against in-flight builds: each build works on its own local
+     * references, and a build that observes a cleared memo simply re-reads
+     * the stored files from disk (one background disk pass).
+     */
     fun buildRoutingRules(tagProxy: String): List<V2RayConfig.RoutingObject.RuleObject> {
+        try {
+            return buildRoutingRulesInternal(tagProxy)
+        } finally {
+            releaseMemos()
+        }
+    }
+
+    private fun buildRoutingRulesInternal(tagProxy: String): List<V2RayConfig.RoutingObject.RuleObject> {
         if (!DataStore.clashRules) return emptyList()
         if (!rulesFile.exists()) ensureSeeded()
         val doc = loadRulesDoc() ?: return emptyList()
