@@ -28,6 +28,7 @@ import io.nekohasekai.sagernet.ktx.getStringArray
 import io.nekohasekai.sagernet.ktx.parseJson
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import io.nekohasekai.sagernet.utils.PackageCache
+import kotlin.concurrent.withLock
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
@@ -241,6 +242,21 @@ object ClashRules {
         }.onFailure {
             Log.w(TAG, "clash-r: clearStoredRules failed: ${it.message}")
         }
+    }
+
+    /**
+     * NextClave fix17b: drop the parsed rules/provider memos when the VPN
+     * service fully stops (called from BaseService.stopRunner, fix15).
+     * With fix17 the memos only hold tiny compiled fragments, so this is
+     * cheap - it just guarantees nothing parsed survives a disconnect.
+     * Safe against concurrent builds: a build that observes a cleared
+     * memo simply re-reads the stored files from disk.
+     */
+    @Synchronized
+    fun releaseMemos() {
+        memoRules = null
+        memoFrags.clear()
+        Log.d(TAG, "clash-r: parsed rule memos released")
     }
 
     private fun JsonObject.size(): Int = entrySet().size
