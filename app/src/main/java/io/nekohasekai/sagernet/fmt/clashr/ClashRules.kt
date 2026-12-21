@@ -37,8 +37,11 @@ import org.yaml.snakeyaml.LoaderOptions
 import org.yaml.snakeyaml.Yaml
 import org.yaml.snakeyaml.representer.Representer
 import org.yaml.snakeyaml.resolver.Resolver
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.locks.ReentrantLock
 
 object ClashRules {
 
@@ -85,6 +88,29 @@ object ClashRules {
     @Volatile private var memoRules: Pair<String, JsonObject?>? = null
     private val memoFrags = ConcurrentHashMap<String, Pair<String, JsonObject?>>()
     private val fetchMutex = Mutex()
+
+    // NextClave fix17: geosite offload. Providers with big domain
+    // arrays (the bundled oisd_big/refilter seeds, large subscription
+    // rule-sets) used to enter every config build twice: as a memoized
+    // Gson tree held for the whole session (memoFrags) and inlined
+    // verbatim into the routing JSON handed to the core (config string
+    // + JNI copy + Go-side parse) - together 30+ MB of resident heap in
+    // the :bg process. The core natively accepts "ext:<file>:<tag>"
+    // domain rules and loads them from the external assets dir through
+    // libexclavecore's asset seeker, so such providers are encoded into
+    // a protobuf GeoSiteList file (nextclave-rules.dat, written once per
+    // rules change) and the config carries a single ext: string instead
+    // of 200 000 domains. Any failure falls back to the inline path.
+    private const val GEOSITE_MIN_ENTRIES = 1000
+    private const val GEOSITE_TAG_PREFIX = "nc_"
+    private const val GEOSITE_DAT_NAME = "nextclave-rules.dat"
+    private val geoLock = ReentrantLock()
+    private val geoDatFile: File get() = File(app.externalAssets, GEOSITE_DAT_NAME)
+    private val geoIndexFile: File get() = File(dir, "geoindex.json")
+    private fun compiledFile(name: String): File {
+        val safe = name.replace(Regex("[^A-Za-z0-9_-]"), "_")
+        return File(dir, "compiled_$safe.json")
+    }
 
     // ------------------------------------------------------------------ //
     // Subscription hook                                                   //
@@ -205,6 +231,12 @@ object ClashRules {
             dir.listFiles()?.forEach { if (it.name.startsWith("provider_")) it.delete() }
             memoRules = null
             memoFrags.clear()
+            // NextClave fix17: drop the geosite offload artifacts too
+            runCatching {
+                dir.listFiles()?.forEach { if (it.name.startsWith("compiled_")) it.delete() }
+                geoIndexFile.delete()
+                geoDatFile.delete()
+            }
             Log.i(TAG, "clash-r: stored rule block cleared, bundled seed will be re-applied")
         }.onFailure {
             Log.w(TAG, "clash-r: clearStoredRules failed: ${it.message}")
@@ -212,23 +244,6 @@ object ClashRules {
     }
 
     private fun JsonObject.size(): Int = entrySet().size
-
-    /**
-     * NextClave: drop the parsed rules/provider memos. A full clash-r rule
-     * base parses to tens of megabytes of Gson objects, and the memos only
-     * exist to speed up config rebuilds while the service is running.
-     * Called when the VPN service fully stops: holding the whole parsed
-     * rule base while disconnected serves nothing, and the next connection
-     * simply re-reads and re-parses the stored files (one disk pass per
-     * session, off the UI thread). Safe against concurrent config builds:
-     * a build that observes a cleared memo just repopulates it from disk.
-     */
-    @Synchronized
-    fun releaseMemos() {
-        memoRules = null
-        memoFrags.clear()
-        Log.d(TAG, "clash-r: parsed rule memos released")
-    }
 
     private fun JsonArray.hasString(s: String): Boolean =
         any { it is com.google.gson.JsonPrimitive && it.asString == s }
@@ -611,6 +626,193 @@ object ClashRules {
     }
 
     // ------------------------------------------------------------------ //
+    // Geosite offload (NextClave fix17)                                   //
+    // ------------------------------------------------------------------ //
+
+    /** Protobuf base-128 varint. */
+    private fun pbVarint(n: Int): ByteArray {
+        var v = n
+        val out = ByteArray(5)
+        var i = 0
+        while (v >= 0x80) {
+            out[i++] = ((v and 0x7F) or 0x80).toByte()
+            v = v ushr 7
+        }
+        out[i++] = v.toByte()
+        return out.copyOf(i)
+    }
+
+    private fun pbField(field: Int, payload: ByteArray): ByteArray =
+        byteArrayOf(((field shl 3) or 2).toByte()) + pbVarint(payload.size) + payload
+
+    /**
+     * Encode one routing-domain string into a GeoSite Domain message.
+     * Mapping matches the core's parseDomainRule: bare string = Plain
+     * (substring), domain: = Domain (suffix), full: = Full (exact),
+     * regexp: = Regex. Strings that can not be represented (attributes,
+     * overlong values) return null and stay inline in the config.
+     */
+    private fun encodeGeoDomain(s: String): ByteArray? {
+        if (s.isEmpty() || s.contains('@')) return null
+        val type: Int
+        val value: String
+        when {
+            s.startsWith("domain:") -> { type = 2; value = s.substring(7) }
+            s.startsWith("full:") -> { type = 3; value = s.substring(5) }
+            s.startsWith("regexp:") -> { type = 1; value = s.substring(7) }
+            else -> { type = 0; value = s }
+        }
+        if (value.isEmpty() || value.length > 255) return null
+        val v = value.toByteArray(Charsets.UTF_8)
+        return byteArrayOf(0x08, type.toByte()) + pbField(2, v)
+    }
+
+    /**
+     * Encode a whole provider as one GeoSite message under [tag]:
+     * field 1 = country_code (our tag), field 2 = repeated Domain.
+     * Returns the message bytes plus the strings that had to stay
+     * inline. Null when nothing is mappable.
+     */
+    private fun encodeGeoSite(tag: String, domains: List<String>): Pair<ByteArray, MutableList<String>>? {
+        val leftover = ArrayList<String>()
+        val body = ByteArrayOutputStream(domains.size * 24 + 64)
+        for (d in domains) {
+            val enc = encodeGeoDomain(d)
+            if (enc == null) {
+                leftover.add(d)
+                continue
+            }
+            val framed = pbField(2, enc)
+            body.write(framed, 0, framed.size)
+        }
+        if (leftover.size == domains.size) return null
+        val site = pbField(1, tag.toByteArray(Charsets.UTF_8)) + body.toByteArray()
+        return site to leftover
+    }
+
+    private fun sha256Hex(b: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+
+    private fun providerKey(f: File): String = "${f.lastModified()}:${f.length()}"
+
+    /**
+     * Compile every referenced provider whose domain array is big enough:
+     * encode its domains into nextclave-rules.dat (our own file in the
+     * external assets dir - the user's geosite.dat is never touched) and
+     * write a compiled fragment whose "domains" is just
+     * ["ext:<dat>:<tag>"]. Idempotent: a size/key comparison keeps
+     * repeated builds on a fast path that parses nothing.
+     */
+    private fun ensureGeoCompiled(entries: JsonArray) {
+        geoLock.withLock {
+            val names = LinkedHashSet<String>()
+            for (e0 in entries) {
+                val e = e0 as? JsonObject ?: continue
+                if (e.getString("k") == "rs") e.getString("n")?.let { names.add(it) }
+            }
+            if (names.isEmpty()) return
+
+            // fast path: index matches every referenced provider revision
+            // and the dat file is the one we wrote
+            val idx = runCatching { parseJson(geoIndexFile.readText()).asJsonObject }.getOrNull()
+            if (idx != null && geoDatFile.exists()) {
+                val idxKeys = idx.getAsJsonObject("providers")
+                val idxDat = idx.getAsJsonObject("dat")
+                if (idxKeys != null && idxDat != null &&
+                    idxDat.get("len")?.asLong == geoDatFile.length()
+                ) {
+                    var ok = true
+                    for (n in names) {
+                        val f = providerFile(n)
+                        if (!f.exists() || idxKeys.getString(n) != providerKey(f)) {
+                            ok = false
+                            break
+                        }
+                    }
+                    if (ok) return
+                }
+            }
+
+            // slow path: (re)compile every referenced provider
+            val datOut = ByteArrayOutputStream(6 shl 20)
+            val keys = JsonObject()
+            var compiledAny = false
+            for (n in names) {
+                val f = providerFile(n)
+                if (!f.exists()) {
+                    compiledFile(n).delete()
+                    continue
+                }
+                val raw = runCatching { parseJson(f.readText()).asJsonObject }.getOrNull()
+                if (raw == null) {
+                    Log.w(TAG, "clash-r: geosite compile: $n unreadable, keeping inline")
+                    continue
+                }
+                val doms = raw.getAsJsonArray("domains")
+                if (doms == null || doms.size() < GEOSITE_MIN_ENTRIES) {
+                    compiledFile(n).delete()
+                    continue
+                }
+                val tag = GEOSITE_TAG_PREFIX + n.replace(Regex("[^A-Za-z0-9_-]"), "_")
+                val enc = runCatching {
+                    encodeGeoSite(tag, doms.map { it.asString })
+                }.getOrNull()
+                if (enc == null) {
+                    Log.w(TAG, "clash-r: geosite compile: $n not representable, keeping inline")
+                    continue
+                }
+                val compiled = JsonObject().apply {
+                    for ((k, v) in raw.entrySet()) if (k != "domains") add(k, v)
+                    val arr = JsonArray()
+                    arr.add("ext:$GEOSITE_DAT_NAME:$tag")
+                    for (d in enc.second) arr.add(d)
+                    add("domains", arr)
+                }
+                val tmpC = File(dir, compiledFile(n).name + ".tmp")
+                tmpC.writeText(compiled.toString())
+                if (!tmpC.renameTo(compiledFile(n))) {
+                    tmpC.delete()
+                    compiledFile(n).writeText(compiled.toString())
+                }
+                val entryBytes = pbField(1, enc.first)
+                datOut.write(entryBytes, 0, entryBytes.size)
+                keys.addProperty(n, providerKey(f))
+                compiledAny = true
+            }
+            if (!compiledAny) {
+                // nothing big enough to offload: drop stale artifacts
+                geoIndexFile.delete()
+                geoDatFile.delete()
+                return
+            }
+
+            // write the dat atomically (tmp + rename in the same dir)
+            val datBytes = datOut.toByteArray()
+            val tmp = File(app.externalAssets, "$GEOSITE_DAT_NAME.tmp")
+            tmp.writeBytes(datBytes)
+            if (!tmp.renameTo(geoDatFile)) {
+                tmp.delete()
+                geoDatFile.writeBytes(datBytes)
+            }
+            val index = JsonObject().apply {
+                add("providers", keys)
+                add("dat", JsonObject().apply {
+                    addProperty("len", datBytes.size.toLong())
+                    addProperty("sha256", sha256Hex(datBytes))
+                })
+            }
+            val tmpI = File(dir, "geoindex.json.tmp")
+            tmpI.writeText(index.toString())
+            if (!tmpI.renameTo(geoIndexFile)) {
+                tmpI.delete()
+                geoIndexFile.writeText(index.toString())
+            }
+            Log.i(TAG, "clash-r: geosite dat rebuilt: ${keys.size()} categories, " +
+                "${datBytes.size} bytes, providers ${keys.keySet().joinToString(",")}")
+        }
+    }
+
+    // ------------------------------------------------------------------ //
     // Config build                                                        //
     // ------------------------------------------------------------------ //
 
@@ -628,6 +830,23 @@ object ClashRules {
         if (!file.exists()) return null
         val key = "${file.lastModified()}:${file.length()}"
         memoFrags[name]?.let { if (it.first == key) return it.second }
+        // NextClave fix17: prefer the compiled fragment (big domain
+        // arrays replaced by one "ext:dat:tag" rule) when the geosite
+        // index is current for this exact file revision. The compiled
+        // copy is tiny, so the memo now holds kilobytes instead of the
+        // whole 200 000-entry Gson tree for the session.
+        val idx = runCatching { parseJson(geoIndexFile.readText()).asJsonObject }.getOrNull()
+        val idxKey = idx?.getAsJsonObject("providers")?.getString(name)
+        if (idxKey != null && idxKey == key) {
+            val cf = compiledFile(name)
+            if (cf.exists()) {
+                val compiled = runCatching { parseJson(cf.readText()).asJsonObject }.getOrNull()
+                if (compiled != null) {
+                    memoFrags[name] = key to compiled
+                    return compiled
+                }
+            }
+        }
         val doc = runCatching { parseJson(file.readText()).asJsonObject }.getOrNull()
         memoFrags[name] = key to doc
         return doc
@@ -698,32 +917,15 @@ object ClashRules {
         }
     }
 
-    /**
-     * NextClave (fix16): build the routing rules, then immediately release
-     * the parsed rule-base memos. The memos only speed up repeated config
-     * rebuilds, and the config is not rebuilt again until the next connect
-     * or profile switch — holding the full parsed base (tens of MB of Gson
-     * objects for a big seed like oisd_big with 200k domains) for the
-     * whole connected lifetime serves nothing. Unlike the stop-only
-     * release in BaseService (fix15), this runs on EVERY build, so a
-     * running connection no longer keeps the parsed base alive at all.
-     * Safe against in-flight builds: each build works on its own local
-     * references, and a build that observes a cleared memo simply re-reads
-     * the stored files from disk (one background disk pass).
-     */
     fun buildRoutingRules(tagProxy: String): List<V2RayConfig.RoutingObject.RuleObject> {
-        try {
-            return buildRoutingRulesInternal(tagProxy)
-        } finally {
-            releaseMemos()
-        }
-    }
-
-    private fun buildRoutingRulesInternal(tagProxy: String): List<V2RayConfig.RoutingObject.RuleObject> {
         if (!DataStore.clashRules) return emptyList()
         if (!rulesFile.exists()) ensureSeeded()
         val doc = loadRulesDoc() ?: return emptyList()
         val entries = doc.getAsJsonArray("entries") ?: return emptyList()
+        // NextClave fix17: compile big providers into the external
+        // geosite dat (ext: rules) before fragments are loaded; falls
+        // back to inline domains automatically when anything fails.
+        runCatching { ensureGeoCompiled(entries) }
         // refresh stale/missing providers in background; missing ones are
         // skipped for this connection and appear after the next reconnect
         ensureFresh()
