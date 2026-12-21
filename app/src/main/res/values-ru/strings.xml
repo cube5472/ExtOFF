@@ -323,6 +323,13 @@
     <string name="traffic_sniffing">Включить анализ трафика</string>
     <string name="domain_strategy">Стратегия разрешения доменов</string>
     <string name="route_opt_bypass_lan">Обход LAN</string>
+    <!-- NextClave fix19: пресет маршрутов Yularzhi/geosite_russia на странице «Маршруты» -->
+    <string name="route_ru_block_ads">Блокировка рекламы (geosite_russia)</string>
+    <string name="route_ru_bypass_domains">Обход российских доменов (geosite_russia)</string>
+    <string name="route_ru_bypass_ips">Обход российских IP (geosite_russia)</string>
+    <string name="route_ru_bypass_private">Обход локальных и приватных IP</string>
+    <string name="route_ru_proxy_blocked">Проксирование заблокированных в РФ доменов (ru-blocked)</string>
+    <string name="route_ru_proxy_services">Проксирование сервисов (Telegram, WhatsApp и др.)</string>
     <string name="route_not_asset">Не файл ресурса: ожидался .dat, а не %s</string>
     <string name="route_asset_updated">Обновлено</string>
     <string name="route_asset_no_update">Обновлений нет</string>

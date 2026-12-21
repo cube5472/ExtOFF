@@ -250,16 +250,57 @@ object ProfileManager {
                     )
                 }
                 "RU" -> {
+                    // NextClave fix19: Yularzhi/geosite_russia routing preset,
+                    // seeded as ordinary editable rules on the Routes page
+                    // (names, contents and order match the reference layout).
+                    // All six are seeded disabled; geosite:ru-blocked and
+                    // friends resolve only when the Yularzhi provider is
+                    // selected and its geodata downloaded.
                     createRule(
                         RuleEntity(
-                            name = app.getString(R.string.route_bypass_domain, displayCountry),
+                            name = app.getString(R.string.route_ru_block_ads),
+                            domains = "geosite:category-ads-all",
+                            outbound = -2
+                        ), false
+                    )
+                    createRule(
+                        RuleEntity(
+                            name = app.getString(R.string.route_ru_bypass_domains),
                             domains = "geosite:category-ru",
                             outbound = -1
                         ), false
                     )
+                    createRule(
+                        RuleEntity(
+                            name = app.getString(R.string.route_ru_bypass_ips),
+                            ip = "geoip:ru",
+                            outbound = -1
+                        ), false
+                    )
+                    createRule(
+                        RuleEntity(
+                            name = app.getString(R.string.route_ru_bypass_private),
+                            ip = "geoip:private",
+                            outbound = -1
+                        ), false
+                    )
+                    createRule(
+                        RuleEntity(
+                            name = app.getString(R.string.route_ru_proxy_blocked),
+                            domains = "geosite:ru-blocked",
+                            outbound = 0
+                        ), false
+                    )
+                    createRule(
+                        RuleEntity(
+                            name = app.getString(R.string.route_ru_proxy_services),
+                            domains = "geosite:telegram\ngeosite:viber\ngeosite:whatsapp",
+                            outbound = 0
+                        ), false
+                    )
                 }
             }
-            if (country.length == 2) {
+            if (country.length == 2 && country != "RU") {
                 createRule(
                     RuleEntity(
                         name = app.getString(R.string.route_bypass_ip, displayCountry),
@@ -268,14 +309,19 @@ object ProfileManager {
                     ), false
                 )
             }
-            createRule(
-                RuleEntity(
-                    enabled = true,
-                    name = app.getString(R.string.route_opt_bypass_lan),
-                    ip = "geoip:private",
-                    outbound = -1
-                ), false
-            )
+            if (country != "RU") {
+                // NextClave fix19: for RU the private-IP bypass is part of the
+                // preset above (route_ru_bypass_private); the global bypass-LAN
+                // VpnService routes are not affected by this in any case.
+                createRule(
+                    RuleEntity(
+                        enabled = true,
+                        name = app.getString(R.string.route_opt_bypass_lan),
+                        ip = "geoip:private",
+                        outbound = -1
+                    ), false
+                )
+            }
             rules = SagerDatabase.rulesDao.allRules()
         }
         return rules

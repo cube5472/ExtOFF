@@ -190,6 +190,13 @@
     <string name="route_asset_updated">Updated</string>
     <string name="route_not_asset">Not an asset file: expected .dat, but %s</string>
     <string name="route_opt_bypass_lan">Bypass private addresses</string>
+    <!-- NextClave fix19: Yularzhi/geosite_russia preset seeded on the Routes page for RU locale -->
+    <string name="route_ru_block_ads">Block ads (geosite_russia)</string>
+    <string name="route_ru_bypass_domains">Bypass Russian domains (geosite_russia)</string>
+    <string name="route_ru_bypass_ips">Bypass Russian IPs (geosite_russia)</string>
+    <string name="route_ru_bypass_private">Bypass local and private IPs</string>
+    <string name="route_ru_proxy_blocked">Proxy domains blocked in Russia (ru-blocked)</string>
+    <string name="route_ru_proxy_services">Proxy services (Telegram, WhatsApp, etc.)</string>
     <string name="domain_strategy">Domain strategy</string>
     <string name="traffic_sniffing">Enable sniffing</string>
     <string name="enable_mux">Enable Mux.Cool</string>

@@ -336,6 +336,13 @@ class AssetsActivity : ThemedActivity() {
             1 -> repo = "Loyalsoldier/v2ray-rules-dat"
             2 -> repo = "Chocolate4U/Iran-v2ray-rules"
             4 -> repo = "runetfreedom/russia-v2ray-rules-dat"
+            6 -> if (file.name == internalFiles[0]) {
+                // NextClave fix19: the Yularzhi domain rules and IP rules live
+                // in two separate repos; geosite_russia publishes no geoip.dat.
+                repo = "Yularzhi/geoip_russia"
+            } else {
+                repo = "Yularzhi/geosite_russia"
+            }
             5 -> {
                 repo = "XTLS/Xray-rules-dat"
                 if (file.name == internalFiles[0]) {
@@ -360,16 +367,26 @@ class AssetsActivity : ThemedActivity() {
             val release = parseJson(response.contentString).asJsonObject
             val tagName = release.getString("tag_name")?: error("tag_name not found in release ${release["url"]}")
 
-            if (tagName == localVersion) {
+            val releaseAssets = release.getArray("assets")
+            val assetToDownload = releaseAssets?.find { it.getString("name") == fileName }
+                ?: error("File $fileName not found in release ${release["url"]}")
+
+            // NextClave fix19: the Yularzhi geoip repo re-publishes every
+            // daily rebuild under the same "latest" tag - only the asset
+            // timestamp changes. For that provider key the freshness check
+            // off tag + asset update time so daily rebuilds are detected;
+            // every other provider keeps the tag-only check.
+            val versionKey = if (DataStore.rulesProvider == 6) {
+                "$tagName@" + (assetToDownload.getString("updated_at") ?: "")
+            } else tagName
+
+            if (versionKey == localVersion) {
                 onMainDispatcher {
                     snackbar(R.string.route_asset_no_update).show()
                 }
                 return
             }
 
-            val releaseAssets = release.getArray("assets")
-            val assetToDownload = releaseAssets?.find { it.getString("name") == fileName }
-                ?: error("File $fileName not found in release ${release["url"]}")
             val browserDownloadUrl = assetToDownload.getString("browser_download_url")
 
             // Only the preset providers publish checksums; custom URLs (provider 3) are not checked.
@@ -392,7 +409,7 @@ class AssetsActivity : ThemedActivity() {
                 cacheFile.delete()
             }
 
-            versionFile.writeText(tagName)
+            versionFile.writeText(versionKey)
 
             adapter.reloadAssets()
 
