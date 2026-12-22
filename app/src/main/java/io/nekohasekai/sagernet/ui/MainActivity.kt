@@ -243,8 +243,10 @@ class MainActivity : ThemedActivity(),
             // cache the answer so the main process does not boot the Go runtime
             // on every app open just to pick the license dialog. The first
             // launch after installing a new build asks the core once.
-            val cachedWithClash = DataStore.configurationStore.getBoolean("fix21.buildWithClash")
-            val cachedNoClash = DataStore.configurationStore.getBoolean("fix21.buildWithoutClash")
+            // RoomPreferenceDataStore.getBoolean() returns Boolean? - normalize
+            // with "== true" so the when() conditions stay non-null Boolean.
+            val cachedWithClash = DataStore.configurationStore.getBoolean("fix21.buildWithClash") == true
+            val cachedNoClash = DataStore.configurationStore.getBoolean("fix21.buildWithoutClash") == true
             val only = when {
                 cachedWithClash && !cachedNoClash -> true
                 !cachedWithClash && cachedNoClash -> false
