@@ -239,7 +239,20 @@ class MainActivity : ThemedActivity(),
             fun getLicenseKeyName(only: Boolean): String {
                 return if (only) "gplv3OnlyAccepted" else "gplv3OrLaterAccepted"
             }
-            val only = Libexclavecore.buildWithClash()
+            // NextClave fix21: the build type is a constant of the core binary;
+            // cache the answer so the main process does not boot the Go runtime
+            // on every app open just to pick the license dialog. The first
+            // launch after installing a new build asks the core once.
+            val cachedWithClash = DataStore.configurationStore.getBoolean("fix21.buildWithClash")
+            val cachedNoClash = DataStore.configurationStore.getBoolean("fix21.buildWithoutClash")
+            val only = when {
+                cachedWithClash && !cachedNoClash -> true
+                !cachedWithClash && cachedNoClash -> false
+                else -> Libexclavecore.buildWithClash().also {
+                    DataStore.configurationStore.putBoolean("fix21.buildWithClash", it)
+                    DataStore.configurationStore.putBoolean("fix21.buildWithoutClash", !it)
+                }
+            }
             if (DataStore.configurationStore.getBoolean(getLicenseKeyName(only)) != true) {
                 DataStore.configurationStore.putBoolean(getLicenseKeyName(only), true)
                 DataStore.configurationStore.remove(getLicenseKeyName(!only))

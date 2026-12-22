@@ -144,11 +144,13 @@ class SagerNet : Application(),
 
         Seq.setContext(this)
 
+        // NextClave fix21: Go os.Setenv is deferred together with the rest of
+        // the core initialization (see ensureCoreInitialized). Os.setenv above
+        // still runs in every process: libc environ is read once when the Go
+        // runtime boots, so custom variables keep applying no matter how late
+        // the core starts in the main process.
         if (!lastStartupFailed) {
-            env.forEach { (key, value) ->
-                // also set environment variables with Go os.Setenv, just in case
-                Libexclavecore.setenv(key, value)
-            }
+            pendingEnv = env
         }
 
         if (isMainProcess) {
@@ -174,20 +176,14 @@ class SagerNet : Application(),
             }
         }
 
-        externalAssets.mkdirs()
-        Libexclavecore.initializeV2Ray(
-            externalAssets.canonicalPath + "/",
-            "exclave-core/",
-        )
-
-        try {
-            if (DataStore.providerRootCA == RootCAProvider.ANDROID) {
-                Libexclavecore.registerAndroidCAStore(this)
-            }
-            Libexclavecore.updateSystemRoots(DataStore.providerRootCA)
-        } catch (e: Exception) {
-            Logs.w(e)
-            Toast.makeText(this, e.readableMessage, Toast.LENGTH_LONG).show()
+        // NextClave fix21: the service process keeps initializing the core here
+        // (it runs the instances). The main process no longer boots the Go
+        // runtime at app startup - merely opening the app used to pay for the
+        // Go runtime and the core library pages in the UI process. The main
+        // process initializes lazily on the first feature that actually needs
+        // the core (URL tests, asset downloads, one-shot license check).
+        if (!isMainProcess) {
+            ensureCoreInitialized()
         }
 
         Theme.apply(this)
@@ -264,6 +260,39 @@ class SagerNet : Application(),
 
         @Volatile
         var started = false
+
+        // NextClave fix21: lazy core initialization for the main process.
+        // Idempotent and synchronized: safe to call from any thread.
+        @Volatile
+        private var coreInitialized = false
+
+        @Volatile
+        private var pendingEnv: Map<String, String> = emptyMap()
+
+        @Synchronized
+        fun ensureCoreInitialized() {
+            if (coreInitialized) return
+            coreInitialized = true
+            pendingEnv.forEach { (key, value) ->
+                // also set environment variables with Go os.Setenv, just in case
+                Libexclavecore.setenv(key, value)
+            }
+            pendingEnv = emptyMap()
+            application.externalAssets.mkdirs()
+            Libexclavecore.initializeV2Ray(
+                application.externalAssets.canonicalPath + "/",
+                "exclave-core/",
+            )
+            try {
+                if (DataStore.providerRootCA == RootCAProvider.ANDROID) {
+                    Libexclavecore.registerAndroidCAStore(application)
+                }
+                Libexclavecore.updateSystemRoots(DataStore.providerRootCA)
+            } catch (e: Exception) {
+                Logs.w(e)
+                Toast.makeText(application, e.readableMessage, Toast.LENGTH_LONG).show()
+            }
+        }
 
         lateinit var application: SagerNet
 
