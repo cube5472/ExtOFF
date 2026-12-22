@@ -120,6 +120,17 @@ class SagerNet : Application(),
         if (DataStore.goDebug.isNotEmpty()) {
             env["GODEBUG"] = DataStore.goDebug
         }
+
+        // fix22: trim the Go runtime heap of the core in every process.
+        // Default GOGC=100 lets the Go heap grow to ~2x live data; the :bg
+        // dump shows ~88 MB inside the "Unknown" bucket, which is exactly
+        // this runtime heap of exclave-core. GOGC=50 keeps the heap near
+        // ~1.5x live data instead, trading a bit of CPU for RAM.
+        // GOMEMLIMIT=160MiB is only a safety ceiling: it sits well above
+        // the observed usage, so it does nothing until something balloons.
+        // Explicit user variables below still take precedence.
+        env["GOGC"] = "50"
+        env["GOMEMLIMIT"] = "160MiB"
         if (DataStore.environmentVariables.isNotEmpty()) {
             for (variable in DataStore.environmentVariables.split("\n")) {
                 val pos = variable.indexOf('=')
@@ -144,13 +155,11 @@ class SagerNet : Application(),
 
         Seq.setContext(this)
 
-        // NextClave fix21: Go os.Setenv is deferred together with the rest of
-        // the core initialization (see ensureCoreInitialized). Os.setenv above
-        // still runs in every process: libc environ is read once when the Go
-        // runtime boots, so custom variables keep applying no matter how late
-        // the core starts in the main process.
         if (!lastStartupFailed) {
-            pendingEnv = env
+            env.forEach { (key, value) ->
+                // also set environment variables with Go os.Setenv, just in case
+                Libexclavecore.setenv(key, value)
+            }
         }
 
         if (isMainProcess) {
@@ -176,14 +185,20 @@ class SagerNet : Application(),
             }
         }
 
-        // NextClave fix21: the service process keeps initializing the core here
-        // (it runs the instances). The main process no longer boots the Go
-        // runtime at app startup - merely opening the app used to pay for the
-        // Go runtime and the core library pages in the UI process. The main
-        // process initializes lazily on the first feature that actually needs
-        // the core (URL tests, asset downloads, one-shot license check).
-        if (!isMainProcess) {
-            ensureCoreInitialized()
+        externalAssets.mkdirs()
+        Libexclavecore.initializeV2Ray(
+            externalAssets.canonicalPath + "/",
+            "exclave-core/",
+        )
+
+        try {
+            if (DataStore.providerRootCA == RootCAProvider.ANDROID) {
+                Libexclavecore.registerAndroidCAStore(this)
+            }
+            Libexclavecore.updateSystemRoots(DataStore.providerRootCA)
+        } catch (e: Exception) {
+            Logs.w(e)
+            Toast.makeText(this, e.readableMessage, Toast.LENGTH_LONG).show()
         }
 
         Theme.apply(this)
@@ -260,39 +275,6 @@ class SagerNet : Application(),
 
         @Volatile
         var started = false
-
-        // NextClave fix21: lazy core initialization for the main process.
-        // Idempotent and synchronized: safe to call from any thread.
-        @Volatile
-        private var coreInitialized = false
-
-        @Volatile
-        private var pendingEnv: Map<String, String> = emptyMap()
-
-        @Synchronized
-        fun ensureCoreInitialized() {
-            if (coreInitialized) return
-            coreInitialized = true
-            pendingEnv.forEach { (key, value) ->
-                // also set environment variables with Go os.Setenv, just in case
-                Libexclavecore.setenv(key, value)
-            }
-            pendingEnv = emptyMap()
-            application.externalAssets.mkdirs()
-            Libexclavecore.initializeV2Ray(
-                application.externalAssets.canonicalPath + "/",
-                "exclave-core/",
-            )
-            try {
-                if (DataStore.providerRootCA == RootCAProvider.ANDROID) {
-                    Libexclavecore.registerAndroidCAStore(application)
-                }
-                Libexclavecore.updateSystemRoots(DataStore.providerRootCA)
-            } catch (e: Exception) {
-                Logs.w(e)
-                Toast.makeText(application, e.readableMessage, Toast.LENGTH_LONG).show()
-            }
-        }
 
         lateinit var application: SagerNet
 

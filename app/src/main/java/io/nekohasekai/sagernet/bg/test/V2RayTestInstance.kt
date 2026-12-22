@@ -23,7 +23,6 @@ import android.net.Network
 import io.nekohasekai.sagernet.bg.GuardedProcessPool
 import io.nekohasekai.sagernet.bg.LocalResolver
 import io.nekohasekai.sagernet.bg.proto.V2RayInstance
-import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.fmt.buildV2RayConfig
@@ -50,10 +49,6 @@ class V2RayTestInstance(profile: ProxyEntity, val link: String, val timeout: Int
             }
             runOnDefaultDispatcher {
                 try {
-                    // NextClave fix21: the main process no longer initializes the
-                    // Go core at app startup; make sure it is initialized before
-                    // the test instance starts (asset paths, CA store).
-                    SagerNet.ensureCoreInitialized()
                     init()
                     launch()
                     if (pluginConfigs.isNotEmpty()) {
