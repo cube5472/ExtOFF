@@ -112,7 +112,18 @@ func (n *tcpNAT) Lookup(source netip.AddrPort, destination netip.AddrPort) uint1
 	if loaded {
 		return port
 	}
+	// NextClave mem (fix23): take the locks in the same order as checkTimeout
+	// (portAccess first, then addrAccess). The old code took addrAccess and
+	// released it before taking portAccess, which allowed checkTimeout to run
+	// in between and leave addrMap / portMap out of sync.
+	n.portAccess.Lock()
+	defer n.portAccess.Unlock()
 	n.addrAccess.Lock()
+	defer n.addrAccess.Unlock()
+	if port, loaded = n.addrMap[key]; loaded {
+		// Another goroutine created this flow while we waited for the locks.
+		return port
+	}
 	nextPort := n.portIndex
 	if nextPort == 0 {
 		nextPort = 10000
@@ -120,14 +131,19 @@ func (n *tcpNAT) Lookup(source netip.AddrPort, destination netip.AddrPort) uint1
 	} else {
 		n.portIndex++
 	}
+	// NextClave mem (fix23): portIndex wraps around, so nextPort may still be
+	// owned by an older flow. Its addrMap entry becomes unreachable garbage
+	// (it is only ever deleted through portMap), so drop it before reusing
+	// the port - otherwise addrMap grows without bound and the stale
+	// mapping keeps resolving to a port that now belongs to another flow.
+	if old, ok := n.portMap[nextPort]; ok {
+		delete(n.addrMap, natKey{source: old.source, destination: old.destination})
+	}
 	n.addrMap[key] = nextPort
-	n.addrAccess.Unlock()
-	n.portAccess.Lock()
 	n.portMap[nextPort] = &session{
 		source:      source,
 		destination: destination,
 		lastActive:  time.Now(),
 	}
-	n.portAccess.Unlock()
 	return nextPort
 }

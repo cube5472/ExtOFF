@@ -40,7 +40,8 @@ import (
 )
 
 func init() {
-	fdbased.BufConfig = []int{128, 2048, 16384, 65536}
+	// NextClave mem (fix23): drop the 64 KiB class
+	fdbased.BufConfig = []int{128, 2048, 16384}
 }
 
 var _ tun.Tun = (*GVisor)(nil)
@@ -110,21 +111,26 @@ func New(dev, mtu int32, handler tun.Handler, pcapFile *os.File, enableIPv6, dis
 		},
 	})
 
+	// NextClave mem (fix23): stock MaxBufferSize is 4 MiB per socket, and
+	// gvisor scales every socket's send/receive window up to it. Min stays at
+	// the runtime floor, Default is capped at 64 KiB and Max at 256 KiB so a
+	// single TCP socket cannot pin megabytes of buffered data.
 	s.SetTransportProtocolOption(tcp.ProtocolNumber, &tcpip.TCPReceiveBufferSizeRangeOption{
 		Min:     tcp.MinBufferSize,
-		Default: tcp.DefaultReceiveBufferSize,
-		Max:     tcp.MaxBufferSize,
+		Default: 64 << 10,
+		Max:     256 << 10,
 	})
 	s.SetTransportProtocolOption(tcp.ProtocolNumber, &tcpip.TCPSendBufferSizeRangeOption{
 		Min:     tcp.MinBufferSize,
-		Default: tcp.DefaultSendBufferSize,
-		Max:     tcp.MaxBufferSize,
+		Default: 64 << 10,
+		Max:     256 << 10,
 	})
 
 	sOpt := tcpip.TCPSACKEnabled(true)
 	s.SetTransportProtocolOption(tcp.ProtocolNumber, &sOpt)
 
-	mOpt := tcpip.TCPModerateReceiveBufferOption(true)
+	// NextClave mem (fix23): no dynamic receive-buffer growth past the cap.
+	mOpt := tcpip.TCPModerateReceiveBufferOption(false)
 	s.SetTransportProtocolOption(tcp.ProtocolNumber, &mOpt)
 
 	gTcpHandler(s, handler)

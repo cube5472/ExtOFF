@@ -45,6 +45,20 @@ import (
 	"github.com/exclavenetwork/libexclavecore/tun"
 )
 
+// NextClave mem (fix23)
+const (
+	udpQueueLen     = 8
+	maxUDPTableSize = 1024
+	maxTunMTU       = 1500
+)
+
+func minInt(a, b int32) int32 {
+	if a < b {
+		return a
+	}
+	return b
+}
+
 var _ tun.Handler = (*Tun2ray)(nil)
 
 type Tun2ray struct {
@@ -126,8 +140,10 @@ func NewTun2ray(config *TunConfig) (*Tun2ray, error) {
 		panic("localResolver not set")
 	}
 
+	// NextClave mem (fix23): clamp the MTU - an oversized MTU makes every
+	// per-flow read buffer (buf.NewWithSize(t.mtu)) needlessly large.
 	t := &Tun2ray{
-		mtu:                 config.MTU,
+		mtu:                 minInt(config.MTU, maxTunMTU),
 		addr4:               netip.MustParseAddr(config.Addr4),
 		addr6:               netip.MustParseAddr(config.Addr6),
 		dns4:                netip.MustParseAddr(config.Dns4),
@@ -166,9 +182,12 @@ func NewTun2ray(config *TunConfig) (*Tun2ray, error) {
 				return nil, err
 			}
 		}
-		t.dev, err = gvisor.New(config.FileDescriptor, config.MTU, t, pcapFile, config.EnableIPv6, config.DiscardICMP, discardIPv6Func)
+		// NextClave mem (fix23): use the clamped MTU for the endpoint too, so
+		// tun-side read buffers match the device MTU.
+		t.dev, err = gvisor.New(config.FileDescriptor, t.mtu, t, pcapFile, config.EnableIPv6, config.DiscardICMP, discardIPv6Func)
 	case common.TunImplementationSystem:
-		t.dev, err = nat.New(config.FileDescriptor, config.MTU, t, t.addr4, t.addr6, config.EnableIPv6, config.DiscardICMP, discardIPv6Func)
+		// NextClave mem (fix23): same clamped MTU as the gvisor implementation.
+		t.dev, err = nat.New(config.FileDescriptor, t.mtu, t, t.addr4, t.addr6, config.EnableIPv6, config.DiscardICMP, discardIPv6Func)
 	}
 	if err != nil {
 		return nil, err
@@ -205,6 +224,17 @@ func NewTun2ray(config *TunConfig) (*Tun2ray, error) {
 func (t *Tun2ray) Close() error {
 	internet.UseAlternativeSystemDialer(nil)
 	common.CloseIgnore(t.dev)
+	// NextClave mem (fix23): drop the whole UDP flow table under the mutex so
+	// the queued buffers are released when the tunnel goes down. The closed
+	// channels are intentionally NOT closed here: NewPacket may still be
+	// pushing into them, and closing them would panic (send on closed chan).
+	t.udpTableMu.Lock()
+	stale := t.udpTable
+	t.udpTable = make(map[string]*writeQueue)
+	t.udpTableMu.Unlock()
+	for _, queue := range stale {
+		queue.drain()
+	}
 	t.connectionsLock.Lock()
 	for item := t.connections.Front(); item != nil; item = item.Next() {
 		cancel := item.Value.(context.CancelFunc)
@@ -365,14 +395,37 @@ type writeQueue struct {
 	closed  chan struct{}
 }
 
+// NextClave mem (fix23): drop everything still queued for a flow and hand the
+// buffers back to the pool. Non-blocking: it can never stall a mutex holder.
+func (q *writeQueue) drain() {
+	for {
+		select {
+		case packet := <-q.packets:
+			if packet != nil && packet.data != nil {
+				packet.data.Release()
+			}
+		default:
+			return
+		}
+	}
+}
+
 func (t *Tun2ray) NewPacket(source v2rayNet.Destination, destination v2rayNet.Destination, data *buf.Buffer, writeBack func([]byte, *net.UDPAddr) (int, error)) {
 	natKey := source.NetAddr()
 
 	t.udpTableMu.Lock()
 	queue, loaded := t.udpTable[natKey]
 	if !loaded {
+		// NextClave mem (fix23): cap the flow table - every entry owns a
+		// goroutine, a socket and a packet queue, so an unbounded table is an
+		// unbounded amount of pinned memory. New flows are simply dropped.
+		if len(t.udpTable) >= maxUDPTableSize {
+			t.udpTableMu.Unlock()
+			data.Release()
+			return
+		}
 		queue = &writeQueue{
-			packets: make(chan *packet, 16),
+			packets: make(chan *packet, udpQueueLen),
 			closed:  make(chan struct{}),
 		}
 		t.udpTable[natKey] = queue
@@ -557,6 +610,9 @@ func (t *Tun2ray) newPacket(queue *writeQueue, source v2rayNet.Destination, dest
 				})
 				packet.data.Release()
 				if err != nil {
+					// NextClave mem (fix23): the flow is dead - drain the queue so
+					// the pending buffers are released instead of piling up.
+					queue.drain()
 					return
 				}
 			}

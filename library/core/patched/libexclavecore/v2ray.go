@@ -278,7 +278,8 @@ func (instance *V2RayInstance) dialUDP(ctx context.Context, destination net.Dest
 		link:   link,
 		ctx:    ctx,
 		cancel: cancel,
-		cache:  make(chan *udp.Packet, 16),
+		// NextClave mem (fix23): keep the per-flow UDP cache small.
+		cache:  make(chan *udp.Packet, udpQueueLen),
 	}
 	c.timer = signal.CancelAfterInactivity(ctx, func() {
 		c.Close()
@@ -380,7 +381,15 @@ func (c *dispatcherConn) Close() error {
 		c.cancel()
 		_ = common.Interrupt(c.link.Reader)
 		_ = common.Interrupt(c.link.Writer)
-		close(c.cache)
+		// NextClave mem (fix23): drain the cache instead of closing it. A close
+		// here would panic ("send on closed channel") because handleInput may
+		// still be delivering packets; dropping them releases the payloads.
+		for len(c.cache) > 0 {
+			packet := <-c.cache
+			if packet != nil && packet.Payload != nil {
+				packet.Payload.Release()
+			}
+		}
 	})
 	return nil
 }

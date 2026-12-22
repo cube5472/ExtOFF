@@ -129,8 +129,12 @@ class SagerNet : Application(),
         // GOMEMLIMIT=160MiB is only a safety ceiling: it sits well above
         // the observed usage, so it does nothing until something balloons.
         // Explicit user variables below still take precedence.
-        env["GOGC"] = "50"
-        env["GOMEMLIMIT"] = "160MiB"
+        // NextClave mem (fix23): tighten further - GOGC=30 targets ~1.3x live
+        // data and GOMEMLIMIT=256MiB becomes the soft ceiling for the whole
+        // process. Because these are exported here, memlimit_nc.go sees
+        // GOGC / GOMEMLIMIT already set and leaves them untouched.
+        env["GOGC"] = "30"
+        env["GOMEMLIMIT"] = "256MiB"
         if (DataStore.environmentVariables.isNotEmpty()) {
             for (variable in DataStore.environmentVariables.split("\n")) {
                 val pos = variable.indexOf('=')

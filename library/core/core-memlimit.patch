@@ -1,7 +1,7 @@
 diff -ruN a/app/memlimit_nc.go b/app/memlimit_nc.go
 --- a/app/memlimit_nc.go	1970-01-01 00:00:00.000000000 +0000
 +++ b/app/memlimit_nc.go	2026-12-20 06:24:11.669628491 +0000
-@@ -0,0 +1,80 @@
+@@ -0,0 +1,99 @@
 +// NextClave (NC_MEMLIMIT): keep the VPN process' resident set sane on
 +// Android. The stock Go runtime policy is tuned for throughput servers:
 +// GOGC=100 lets the heap double between collections, and freed pages are
@@ -22,12 +22,18 @@ diff -ruN a/app/memlimit_nc.go b/app/memlimit_nc.go
 +//      (pooled buffers move through it), so the GC runs on connection
 +//      churn only - the extra collections cost a fraction of a percent
 +//      of CPU and cap the burst headroom at 1.3x live instead of 2x;
-+//   2. a soft memory limit of 512 MiB - an extreme-peak backstop: past it
++//   2. a soft memory limit of 256 MiB (NextClave mem fix23, was 512) - an
++//      extreme-peak backstop: past it
 +//      the GC works harder instead of letting RSS balloon (Go's GC CPU
 +//      limiter bounds the cost; a live heap below the limit is unaffected);
-+//   3. debug.FreeOSMemory() every 5 minutes - a full GC plus scavenge, so
++//   3. debug.FreeOSMemory() every 2 minutes (NextClave mem fix23, was 5) - a
++//      full GC plus scavenge, so
 +//      freed buffers are returned to the OS promptly instead of decaying
 +//      on the scavenger's own schedule.
++//
++// NextClave mem (fix23): an explicit GOGC / GOMEMLIMIT exported by the app
++// (SagerNet.kt) or set by the user is authoritative - the runtime setters are
++// skipped for whichever knob is already present in the environment.
 +//
 +// On top of the periodic sweep the wrapper trims the heap once per VPN
 +// stop or profile switch (V2RayInstance.Close -> debug.FreeOSMemory, see
@@ -56,8 +62,8 @@ diff -ruN a/app/memlimit_nc.go b/app/memlimit_nc.go
 +
 +const (
 +	ncMemGogc          = 30
-+	ncMemLimitBytes    = int64(512) << 20
-+	ncMemScavengeEvery = 5 * time.Minute
++	ncMemLimitBytes    = int64(256) << 20 // NextClave mem (fix23): was 512 MiB
++	ncMemScavengeEvery = 2 * time.Minute  // NextClave mem (fix23): was 5 minutes
 +)
 +
 +var ncMemOnce sync.Once
@@ -65,8 +71,21 @@ diff -ruN a/app/memlimit_nc.go b/app/memlimit_nc.go
 +// ncMemoryPolicy applies the runtime tuning exactly once per process.
 +func ncMemoryPolicy() {
 +	ncMemOnce.Do(func() {
-+		debug.SetGCPercent(ncMemGogc)
-+		debug.SetMemoryLimit(ncMemLimitBytes)
++		// NextClave mem (fix23): do not overwrite knobs that the environment
++		// already set (SagerNet.kt exports GOGC / GOMEMLIMIT into the process,
++		// and a user may override them): only fill in what nobody set.
++		gogcReport := fmt.Sprintf("%d", ncMemGogc)
++		if os.Getenv("GOGC") != "" {
++			gogcReport = os.Getenv("GOGC") + " (env, left untouched)"
++		} else {
++			debug.SetGCPercent(ncMemGogc)
++		}
++		memLimitReport := fmt.Sprintf("%dMiB", ncMemLimitBytes>>20)
++		if os.Getenv("GOMEMLIMIT") != "" {
++			memLimitReport = os.Getenv("GOMEMLIMIT") + " (env, left untouched)"
++		} else {
++			debug.SetMemoryLimit(ncMemLimitBytes)
++		}
 +		go func() {
 +			for {
 +				time.Sleep(ncMemScavengeEvery)
@@ -74,8 +93,8 @@ diff -ruN a/app/memlimit_nc.go b/app/memlimit_nc.go
 +			}
 +		}()
 +		fmt.Fprintf(os.Stderr,
-+			"[NC_MEMLIMIT] heap policy active: GOGC=%d memoryLimit=%dMiB freeOSMemory=%s\n",
-+			ncMemGogc, ncMemLimitBytes>>20, ncMemScavengeEvery)
++			"[NC_MEMLIMIT] heap policy active: GOGC=%s memoryLimit=%s freeOSMemory=%s\n",
++			gogcReport, memLimitReport, ncMemScavengeEvery)
 +	})
 +}
 +

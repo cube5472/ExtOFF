@@ -28,6 +28,12 @@ func GetBuffer() *bytes.Buffer {
 }
 
 func PutBuffer(buf *bytes.Buffer) {
+	// NextClave mem (fix23): never park an oversized buffer in the pool - the
+	// pool keeps whatever it is handed until the next GC clears it, and one
+	// big buffer per P is enough to make the resident set look like a leak.
+	if buf.Cap() > 64<<10 {
+		return
+	}
 	buf.Reset()
 	bufferPool.Put(buf)
 }
