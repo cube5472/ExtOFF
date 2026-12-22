@@ -214,16 +214,13 @@ class StatsFragment : Fragment(R.layout.layout_traffic_list) {
                 R.string.traffic_downlink_total,
                 FormatFileSizeCompat.formatFileSize(requireContext(), stats.downlinkTotal, DataStore.useIECUnit),
             )
-            val info = packageName?.let {
-                PackageCache.installedApps[packageName]
-            } ?: PackageCache.installedApps["android"]
-            if (info != null) runOnDefaultDispatcher {
-                try {
-                    val icon = info.loadIcon(app.packageManager)
-                    onMainDispatcher {
-                        binding.icon.setImageDrawable(icon)
-                    }
-                } catch (ignored: Exception) {
+            // NextClave fix20: cached 48dp icon raster instead of a fresh
+            // full-size loadIcon() decode on every stats rebind
+            runOnDefaultDispatcher {
+                val icon = packageName?.let { PackageCache.loadIcon(it) }
+                    ?: PackageCache.loadIcon("android")
+                if (icon != null) onMainDispatcher {
+                    binding.icon.setImageDrawable(icon)
                 }
             }
         }

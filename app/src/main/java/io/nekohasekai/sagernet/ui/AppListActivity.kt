@@ -82,7 +82,12 @@ class AppListActivity : ThemedActivity() {
         val packageName: String,
     ) {
         val name: CharSequence = appInfo.loadLabel(pm)    // cached for sorting
-        val icon: Drawable get() = appInfo.loadIcon(pm)
+
+        // NextClave fix20: cached 48dp icon raster; fall back to a live
+        // decode for entries missing from PackageCache (e.g. packages kept
+        // after uninstall)
+        val icon: Drawable get() = PackageCache.loadIcon(packageName)
+            ?: appInfo.loadIcon(pm)
         val uid get() = appInfo.uid
     }
 
