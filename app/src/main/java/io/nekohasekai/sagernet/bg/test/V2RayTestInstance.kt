@@ -77,8 +77,13 @@ class V2RayTestInstance(profile: ProxyEntity, val link: String, val timeout: Int
     }
 
     override fun close() {
+        // fix23: inside runOnDefaultDispatcher { } unqualified `this` is
+        // the coroutine scope - the listener registered with this
+        // instance in init() was never removed, so every URL test left
+        // one more dead test instance (profile + config) behind in
+        // DefaultNetworkListener.
         runOnDefaultDispatcher {
-            DefaultNetworkListener.stop(this)
+            DefaultNetworkListener.stop(this@V2RayTestInstance)
         }
         super.close()
     }

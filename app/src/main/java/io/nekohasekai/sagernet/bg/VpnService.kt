@@ -134,7 +134,13 @@ class VpnService : BaseVpnService(),
             tun = null
         }
         networkListenerIsRunning = false
-        GlobalScope.launch(Dispatchers.Default) { DefaultNetworkListener.stop(this) }
+        // fix23: inside GlobalScope.launch { } unqualified `this` is the
+        // coroutine scope, not the service - the listener that preInit()
+        // registered with the service as its key was never removed, so
+        // every VPN run left one more dead service behind in
+        // DefaultNetworkListener (retained forever, called on every
+        // network event). Pass the real key explicitly.
+        GlobalScope.launch(Dispatchers.Default) { DefaultNetworkListener.stop(this@VpnService) }
     }
 
     override fun onBind(intent: Intent) = when (intent.action) {

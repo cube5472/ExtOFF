@@ -64,7 +64,9 @@ class ProxyService : Service(),
         data.proxy?.v2rayPoint?.withLocalResolver(null)
         super.killProcesses()
         networkListenerIsRunning = false
-        GlobalScope.launch(Dispatchers.Default) { DefaultNetworkListener.stop(this) }
+        // fix23: see VpnService - unqualified `this` inside the coroutine is
+        // the scope, not the service; the listener was never removed.
+        GlobalScope.launch(Dispatchers.Default) { DefaultNetworkListener.stop(this@ProxyService) }
     }
 
     @SuppressLint("WakelockTimeout")

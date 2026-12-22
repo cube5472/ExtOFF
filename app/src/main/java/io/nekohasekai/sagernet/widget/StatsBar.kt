@@ -60,6 +60,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.cancellation.CancellationException
+import java.lang.ref.WeakReference
 import java.net.InetAddress
 
 class StatsBar @JvmOverloads constructor(
@@ -349,11 +350,16 @@ class StatsBar @JvmOverloads constructor(
     fun testConnection() {
         testJob?.cancel()
         val activity = context.findActivity<MainActivity>()!!
+        // fix23: a timed-out test keeps running inside blockingScope -
+        // the underlying binder/JNI call stays blocked for minutes on a
+        // dead node and its abandoned coroutine used to pin the whole
+        // MainActivity. Hand the coroutine only a WeakReference.
+        val activityRef = WeakReference(activity)
         isEnabled = false
         setStatus(context.getText(R.string.connection_test_testing))
         testJob = runOnDefaultDispatcher {
             val elapsed = blockingTimeout(10_000L) {
-                activity.urlTest()
+                activityRef.get()?.urlTest()
             }
             onMainDispatcher {
                 isEnabled = true
@@ -388,6 +394,9 @@ class StatsBar @JvmOverloads constructor(
     fun showNodeAddress() {
         testJob?.cancel()
         val activity = context.findActivity<MainActivity>()!!
+        // fix23: same as testConnection - the abandoned coroutine of a
+        // timed-out call must not pin MainActivity after it is closed.
+        val activityRef = WeakReference(activity)
         isEnabled = false
         setStatus(context.getText(R.string.connection_test_testing))
         val profileId = DataStore.selectedProxy
@@ -406,7 +415,7 @@ class StatsBar @JvmOverloads constructor(
             }
             if (bean is BalancerBean) {
                 val (memberId, elapsed) = blockingTimeout(20_000L) {
-                    activity.workingNodeInfo()
+                    activityRef.get()?.workingNodeInfo()
                 } ?: (0L to -1)
                 bean = if (memberId > 0L) {
                     try {
@@ -426,7 +435,7 @@ class StatsBar @JvmOverloads constructor(
             // blackhole for minutes and the status line just hung on
             // "Testing…".
             val ping = fixedPing ?: blockingTimeout(8_000L) {
-                activity.urlTest()
+                activityRef.get()?.urlTest()
             }
             if (ping == null || ping <= 0) {
                 // the cached line for this profile is stale by definition
@@ -491,16 +500,20 @@ class StatsBar @JvmOverloads constructor(
     // geojs.io and two more fallbacks follow. A single silent failure used
     // to lose the flag entirely.
     private suspend fun lookupCountryCode(ip: String): String? {
+        // fix23: the geo HTTP calls block inside gomobile JNI; when they
+        // outlive the outer timeout, their abandoned coroutines used to
+        // retain this view (and through its context the whole activity).
+        val selfRef = WeakReference(this)
         if (SagerNet.started && DataStore.startedProfile > 0) {
-            blockingTimeout(6_000L) { ip2LocationCountry(ip, viaTunnel = true) }?.let { return it }
+            blockingTimeout(6_000L) { selfRef.get()?.ip2LocationCountry(ip, viaTunnel = true) }?.let { return it }
         }
-        blockingTimeout(6_000L) { ip2LocationCountry(ip, viaTunnel = false) }?.let { return it }
+        blockingTimeout(6_000L) { selfRef.get()?.ip2LocationCountry(ip, viaTunnel = false) }?.let { return it }
         if (SagerNet.started && DataStore.startedProfile > 0) {
-            blockingTimeout(6_000L) { geojsCountry(ip, viaTunnel = true) }?.let { return it }
+            blockingTimeout(6_000L) { selfRef.get()?.geojsCountry(ip, viaTunnel = true) }?.let { return it }
         }
-        blockingTimeout(6_000L) { geojsCountry(ip, viaTunnel = false) }?.let { return it }
-        blockingTimeout(6_000L) { ipApiCountry(ip) }?.let { return it }
-        blockingTimeout(6_000L) { ipWhoIsCountry(ip) }?.let { return it }
+        blockingTimeout(6_000L) { selfRef.get()?.geojsCountry(ip, viaTunnel = false) }?.let { return it }
+        blockingTimeout(6_000L) { selfRef.get()?.ipApiCountry(ip) }?.let { return it }
+        blockingTimeout(6_000L) { selfRef.get()?.ipWhoIsCountry(ip) }?.let { return it }
         return null
     }
 
