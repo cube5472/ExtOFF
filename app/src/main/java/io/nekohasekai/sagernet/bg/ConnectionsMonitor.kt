@@ -25,6 +25,7 @@ import io.nekohasekai.sagernet.ERROR_LOG_FILE
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
@@ -132,6 +133,14 @@ object ConnectionsMonitor {
     )
 
     private val running = AtomicBoolean(false)
+
+    /** Bumped by every start(). Tail/logcat loops capture their generation and
+     *  exit when it moves on, so a fast stop() -> start() (ConnectionsActivity
+     *  onStart/onStop) cannot revive the old loops: Job.cancel() alone does not
+     *  interrupt a sleeping Thread.sleep, and the revived loops would race the
+     *  new ones for the shared tail offsets and spawn extra logcat processes. */
+    @Volatile private var generation = 0
+    private var monitorJobs: List<Job> = emptyList()
     @Volatile private var process: Process? = null
 
     /** Per-file tail positions; reset automatically when a file shrinks. */
@@ -148,14 +157,21 @@ object ConnectionsMonitor {
 
     fun start() {
         if (!running.compareAndSet(false, true)) return
+        generation += 1
+        val gen = generation
         val tsFormat = SimpleDateFormat("yyyy/MM/dd HH:mm:ss", Locale.US)
-        startTail({ accessFile() }, accessTail) { line -> parseAccessLine(line, tsFormat) }
-        startTail({ errorFile() }, errorTail, ::parseErrorLine)
-        startLogcatThread()
+        monitorJobs = listOf(
+            startTail(gen, { accessFile() }, accessTail) { line -> parseAccessLine(line, tsFormat) },
+            startTail(gen, { errorFile() }, errorTail, ::parseErrorLine),
+            startLogcatThread(gen),
+        )
     }
 
     fun stop() {
         running.set(false)
+        val jobs = monitorJobs
+        monitorJobs = emptyList()
+        for (job in jobs) job.cancel()
         try {
             process?.destroy()
         } catch (_: Exception) {
@@ -181,19 +197,22 @@ object ConnectionsMonitor {
 
     // --------------------------------------------------------- tail engine
 
-    private fun startTail(fileProvider: () -> File, state: TailState, onLine: (String) -> Unit) {
-        runOnDefaultDispatcher {
-            while (running.get()) {
-                try {
-                    tailOnce(fileProvider(), state, onLine)
-                } catch (e: Throwable) {
-                    Log.w(TAG, "log tail failed: ${e.message}")
-                }
-                try {
-                    Thread.sleep(TAIL_INTERVAL_MS)
-                } catch (_: InterruptedException) {
-                    break
-                }
+    private fun startTail(
+        gen: Int,
+        fileProvider: () -> File,
+        state: TailState,
+        onLine: (String) -> Unit,
+    ): Job = runOnDefaultDispatcher {
+        while (running.get() && gen == generation) {
+            try {
+                tailOnce(fileProvider(), state, onLine)
+            } catch (e: Throwable) {
+                Log.w(TAG, "log tail failed: ${e.message}")
+            }
+            try {
+                Thread.sleep(TAIL_INTERVAL_MS)
+            } catch (_: InterruptedException) {
+                break
             }
         }
     }
@@ -313,9 +332,9 @@ object ConnectionsMonitor {
 
     private val prefixes = arrayOf("[Debug] ", "[Info] ", "[Warning] ", "[Error] ")
 
-    private fun startLogcatThread() {
-        runOnDefaultDispatcher {
-            while (running.get()) {
+    private fun startLogcatThread(gen: Int): Job {
+        return runOnDefaultDispatcher {
+            while (running.get() && gen == generation) {
                 val proc = try {
                     ProcessBuilder("logcat", "-T", "500", "-v", "raw", "exclave-core:V", "*:S")
                         .redirectErrorStream(true)
@@ -325,7 +344,7 @@ object ConnectionsMonitor {
                     null
                 }
                 if (proc == null) {
-                    if (!running.get()) break
+                    if (!running.get() || gen != generation) break
                     try {
                         Thread.sleep(1000)
                     } catch (_: InterruptedException) {
@@ -336,7 +355,7 @@ object ConnectionsMonitor {
                 try {
                     proc.inputStream.bufferedReader().useLines { lines ->
                         for (line in lines) {
-                            if (!running.get()) break
+                            if (!running.get() || gen != generation) break
                             parseLine(line.trim())
                         }
                     }
@@ -348,7 +367,7 @@ object ConnectionsMonitor {
                 } catch (_: Exception) {
                 }
                 if (process === proc) process = null
-                if (running.get()) {
+                if (running.get() && gen == generation) {
                     try {
                         Thread.sleep(1000) // stream died — retry shortly
                     } catch (_: InterruptedException) {
