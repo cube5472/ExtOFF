@@ -172,6 +172,19 @@ if [ ! -f "$PATCH_FILE12" ]; then
   echo "ERROR: $PATCH_FILE12 not found" >&2
   exit 1
 fi
+# NextClave mem (fix24): the XDRIVE transport shipped with server-sized
+# limits (64 in-flight Drive requests, 32 MiB response cap, 256 segment
+# workers, 12-deep prefetch, an unbounded io.ReadAll in the template path).
+# On Android those numbers are a multi-MiB - up to ~1 GiB in the worst
+# case - working set for a single VPN pipe. core-xdrive-mem.patch trims
+# them to phone-sized values and caps every response body; it applies
+# AFTER core-xdrive.patch because it edits the files that patch creates
+# (it touches no file any other patch modifies).
+PATCH_FILE13="core-xdrive-mem.patch"
+if [ ! -f "$PATCH_FILE13" ]; then
+  echo "ERROR: $PATCH_FILE13 not found" >&2
+  exit 1
+fi
 # 1. Temporarily strip the replace directive so `go mod download` fetches the
 #    pinned upstream module into the module cache.
 cp go.mod go.mod.with-replace
@@ -210,6 +223,9 @@ patch -d core-patched -p1 --forward < "$PATCH_FILE10"
 # NextClave (NC_XDRIVE): the XDRIVE transport (last: additive, no overlap
 # with the patches above).
 patch -d core-patched -p1 --forward < "$PATCH_FILE11"
+# NextClave mem (fix24): phone-sized XDRIVE memory limits. Must run after
+# PATCH_FILE11, which creates the files it edits.
+patch -d core-patched -p1 --forward < "$PATCH_FILE13"
 # NextClave (NC_MEMLIMIT): the heap policy file (last, additive, no overlap
 # with any patch above).
 patch -d core-patched -p1 --forward < "$PATCH_FILE12"
@@ -248,6 +264,20 @@ grep -qF 'func TryDefaultHeadersWith' core-patched/common/utils/browser.go
 test -f core-patched/app/memlimit_nc.go
 grep -qF 'debug.SetMemoryLimit(ncMemLimitBytes)' core-patched/app/memlimit_nc.go
 grep -qF 'debug.SetGCPercent(ncMemGogc)' core-patched/app/memlimit_nc.go
+# NextClave mem (fix24): the XDRIVE memory caps must be in the staged tree.
+grep -qF 'driveMaxInflight      = 8' core-patched/transport/internet/xdrive/drive.go
+grep -qF 'driveMaxResponse    = 4 << 20' core-patched/transport/internet/xdrive/drive.go
+grep -qF 'alt=media' core-patched/transport/internet/xdrive/drive.go
+grep -qF 'cc.Concurrency = 8' core-patched/transport/internet/xdrive/params.go
+grep -qF 'maxConcurrency = 32' core-patched/transport/internet/xdrive/params.go
+grep -qF 'slotFetchAhead = 4' core-patched/transport/internet/xdrive/slots.go
+grep -qF 'var slotWriteInflight = 4' core-patched/transport/internet/xdrive/slots.go
+grep -qF 'maxTemplateConcurrency = 16' core-patched/transport/internet/xdrive/template.go
+# fix(24) negative check: the unbounded read must be gone.
+if grep -qF 'io.ReadAll(resp.Body)' core-patched/transport/internet/xdrive/template.go; then
+  echo "ERROR: unbounded io.ReadAll(resp.Body) still present after fix(24)" >&2
+  exit 1
+fi
 
 # 7. NextClave (NC_AWG) hotfix: vendor a one-file fix for amneziawg-go
 #    v3.1.20260828. Upstream reuses pooled outbound elements whose transport
@@ -289,4 +319,4 @@ grep -qF "replace ${AWG_MOD}" go.mod.with-replace ||
 mv -f go.mod.with-replace go.mod
 trap - EXIT
 
-echo ">> core-patched ready (disorder + byte-length finalmask + reality client version fix + AmneziaWG + WARP MASQUE + AWG 26f rx padding scan + AWG 26g handshake trailers off + AWG 26h bind reserved-strip guard + XDRIVE transport)"
+echo ">> core-patched ready (disorder + byte-length finalmask + reality client version fix + AmneziaWG + WARP MASQUE + AWG 26f rx padding scan + AWG 26g handshake trailers off + AWG 26h bind reserved-strip guard + XDRIVE transport + XDRIVE mem caps (fix24))"

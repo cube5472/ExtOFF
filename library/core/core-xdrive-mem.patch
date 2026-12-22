@@ -1,0 +1,145 @@
+diff -ruN a/transport/internet/xdrive/drive.go b/transport/internet/xdrive/drive.go
+--- a/transport/internet/xdrive/drive.go	2026-12-22 14:33:54.088344660 +0000
++++ b/transport/internet/xdrive/drive.go	2026-12-22 14:34:22.719713644 +0000
+@@ -28,8 +28,11 @@
+ 	driveBoundary         = "xdrive-boundary"
+ 	drivePageSize         = 1000
+ 	driveMaxAttempts      = 8
+-	driveMaxInflight      = 64
+-	driveReservedInflight = 8
++	// NextClave mem (fix24): 64 in-flight Drive requests each holding up to
++	// a maxSegmentBytes media body is a server working set (1 GiB live in
++	// response bodies alone). A phone VPN needs a handful, not a fan-out.
++	driveMaxInflight      = 8
++	driveReservedInflight = 4
+ 	driveInlineLimit      = 12000
+ 	// driveTimeout ends a request that makes no progress for that long
+ 	driveTimeout = 60 * time.Second
+@@ -46,7 +49,10 @@
+ 	driveSlotWrite      = 5 * time.Second
+ 	tokenRefreshBackoff = 30 * time.Second
+ 	maxTokenBackoff     = 5 * time.Minute
+-	driveMaxResponse    = 32 << 20
++	// NextClave mem (fix24): 32 MiB per response was 2x the largest legal
++	// segment and 64x a default 512 KiB one. This constant is now the
++	// JSON/API cap only; alt=media is capped at maxSegmentBytes in do().
++	driveMaxResponse    = 4 << 20
+ 	driveMaxAnnounce    = 1 << 20
+ )
+ 
+@@ -456,7 +462,13 @@
+ 				attempt+1, " of ", driveMaxAttempts)
+ 			continue
+ 		}
++		// NextClave mem (fix24): media bodies are capped at the largest
++		// legal segment, not at the (now smaller) JSON cap. An explicit
++		// maxBodyKey still wins.
+ 		limit := int64(driveMaxResponse)
++		if strings.Contains(target, "alt=media") {
++			limit = int64(maxSegmentBytes)
++		}
+ 		if v, ok := ctx.Value(maxBodyKey{}).(int64); ok && v > 0 {
+ 			limit = v
+ 		}
+diff -ruN a/transport/internet/xdrive/params.go b/transport/internet/xdrive/params.go
+--- a/transport/internet/xdrive/params.go	2026-12-22 14:33:54.089013191 +0000
++++ b/transport/internet/xdrive/params.go	2026-12-22 14:34:22.720234364 +0000
+@@ -13,7 +13,9 @@
+ 	defaultConcurrency     = 8
+ 
+ 	maxSegmentBytes = 16 * 1024 * 1024
+-	maxConcurrency  = 256
++	// NextClave mem (fix24): 256 concurrent segment workers on a phone is
++	// not a thing. 32 is already 4x the new slot-path default.
++	maxConcurrency = 32
+ )
+ 
+ type params struct {
+@@ -75,7 +77,10 @@
+ 	if _, ok := storage.(slotStore); ok {
+ 		cc := *c
+ 		if cc.Concurrency == 0 {
+-			cc.Concurrency = 64
++			// NextClave mem (fix24): 64 slot workers x 512 KiB chunks in the
++			// reader queue plus in-flight fetch bodies was ~32-64 MiB live
++			// per direction before the app read a byte. 8 keeps the pipe full.
++			cc.Concurrency = 8
+ 		}
+ 		if cc.FlushIntervalMs == 0 {
+ 			cc.FlushIntervalMs = 10
+diff -ruN a/transport/internet/xdrive/slots.go b/transport/internet/xdrive/slots.go
+--- a/transport/internet/xdrive/slots.go	2026-12-22 14:33:54.089229951 +0000
++++ b/transport/internet/xdrive/slots.go	2026-12-22 14:34:22.720609835 +0000
+@@ -48,7 +48,9 @@
+ 	slotHuntCeiling = 25 * time.Millisecond
+ 	slotTailMin     = 150 * time.Millisecond
+ 	slotTailMax     = 800 * time.Millisecond
+-	slotFetchAhead  = 12
++	// NextClave mem (fix24): a 12-deep prefetch of 512 KiB chunks is 6 MiB
++	// live per reader before the app reads a byte. 4 still covers mobile BDP.
++	slotFetchAhead = 4
+ 
+ 	slotAckRetry     = 30 * time.Millisecond
+ 	slotWatermarkTTL = 100 * time.Millisecond
+@@ -62,7 +64,10 @@
+ 	slotReadAheadBurst       = 500 * time.Millisecond
+ )
+ 
+-var slotWriteInflight = 12
++// NextClave mem (fix24): 12 concurrent segment uploads each hold a chunk
++// plus a multipart copy; 4 keeps the upload pipe full without pinning
++// several MiB of copies.
++var slotWriteInflight = 4
+ 
+ // slotStore is a storage of objects that are written and read again by id,
+ // each with a description and a body
+@@ -552,7 +557,10 @@
+ 		params:       p,
+ 		head:         head,
+ 		started:      len(first) > 0,
+-		ch:           make(chan []byte, max(p.concurrency, 1)),
++		// NextClave mem (fix24): the chunk queue used to be the whole
++	// concurrency (64 x 512 KiB = 32 MiB). Four slots is a pipe,
++	// not buffer bloat.
++	ch:           make(chan []byte, min(max(p.concurrency, 1), 4)),
+ 		wake:         make(chan struct{}, 1),
+ 		acks:         make(chan struct{}, 1),
+ 		grow:         make(chan struct{}, 1),
+diff -ruN a/transport/internet/xdrive/template.go b/transport/internet/xdrive/template.go
+--- a/transport/internet/xdrive/template.go	2026-12-22 14:33:54.089561631 +0000
++++ b/transport/internet/xdrive/template.go	2026-12-22 14:34:22.721113455 +0000
+@@ -139,7 +139,9 @@
+ 	}
+ }
+ 
+-const maxTemplateConcurrency = 256
++// NextClave mem (fix24): template storages inherited the Drive 64 default
++// and could be configured up to 256. A phone caps at 16.
++const maxTemplateConcurrency = 16
+ 
+ func (s *templateStorage) baseVars() map[string]string {
+ 	vars := map[string]string{"folder": s.folder}
+@@ -360,7 +362,11 @@
+ 			lastErr = errors.New("request failed").Base(err)
+ 			continue
+ 		}
+-		payload, err := io.ReadAll(resp.Body)
++		// NextClave mem (fix24): this was the only unbounded io.ReadAll in
++		// the package. A Get of a segment is at most maxSegmentBytes; give
++		// 1 MiB of slack for JSON/XML envelopes and reject anything larger.
++		limit := int64(maxSegmentBytes) + (1 << 20)
++		payload, err := io.ReadAll(io.LimitReader(resp.Body, limit))
+ 		resp.Body.Close()
+ 		if err != nil {
+ 			if ctx.Err() != nil {
+@@ -369,6 +375,10 @@
+ 			lastErr = errors.New("failed to read response").Base(err)
+ 			continue
+ 		}
++		if int64(len(payload)) > limit {
++			lastErr = errors.New("response exceeds the size limit")
++			continue
++		}
+ 
+ 		if resp.StatusCode == http.StatusUnauthorized && s.tmpl.Auth.Type == "oauth2" && !op.presigned {
+ 			s.invalidateToken()
