@@ -33,7 +33,10 @@ import (
 )
 
 func gTcpHandler(s *stack.Stack, handler tun.Handler) {
-	forwarder := tcp.NewForwarder(s, 0, 1024, func(request *tcp.ForwarderRequest) {
+	// NextClave mem (fix25): 1024 in-flight SYN requests each pin a request
+	// object and queued segments; 256 is still 6x a phone's concurrent connect
+	// burst.
+	forwarder := tcp.NewForwarder(s, 0, 256, func(request *tcp.ForwarderRequest) {
 		id := request.ID()
 		waitQueue := new(waiter.Queue)
 		endpoint, errT := request.CreateEndpoint(waitQueue)

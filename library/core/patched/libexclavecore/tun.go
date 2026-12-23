@@ -45,6 +45,10 @@ import (
 	"github.com/exclavenetwork/libexclavecore/tun"
 )
 
+// NextClave mem (fix25): counter behind the rate-limited "dispatch queue full"
+// log line, see NewPacket.
+var udpQueueDrops uint64
+
 // NextClave mem (fix23)
 const (
 	udpQueueLen     = 8
@@ -450,6 +454,11 @@ func (t *Tun2ray) NewPacket(source v2rayNet.Destination, destination v2rayNet.De
 		}
 	}
 
+	// NextClave mem (fix25): the send below must never block. fdbased has a
+	// single dispatch goroutine feeding NewPacket, and a flow queue is only
+	// udpQueueLen (8) deep - one stalled flow (dead socket, slow tunnel, torrent
+	// burst) used to freeze the whole TUN, TCP included. UDP is lossy by
+	// contract: drop the datagram and hand the buffer back to the pool.
 	select {
 	case <-queue.closed:
 		data.Release()
@@ -457,6 +466,14 @@ func (t *Tun2ray) NewPacket(source v2rayNet.Destination, destination v2rayNet.De
 		data:        data,
 		destination: destination,
 	}:
+	default:
+		data.Release()
+		// Visibility without logcat spam: the first drop of a flow's burst and
+		// then one line per 512 drops.
+		if dropped := atomic.AddUint64(&udpQueueDrops, 1); dropped == 1 || dropped%512 == 0 {
+			newError("[UDP] dispatch queue full for ", source.NetAddr(), " ==> ", destination.NetAddr(), " (", dropped, " dropped so far)").AtInfo().WriteToLog()
+		}
+		return
 	}
 }
 

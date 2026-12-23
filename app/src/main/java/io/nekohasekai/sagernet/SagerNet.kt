@@ -117,8 +117,16 @@ class SagerNet : Application(),
         // hopefully this will happen before the initialization of most Go packages, including crypto/tls
         // Os.setenv must be before all Go functions, including Seq.setContext(this)
         val env = mutableMapOf<String, String>()
-        if (DataStore.goDebug.isNotEmpty()) {
-            env["GODEBUG"] = DataStore.goDebug
+        // NextClave mem (fix25): Go's scavenger uses MADV_FREE on Linux, which
+        // does NOT drop RSS until the kernel is under pressure. On Android the
+        // VPN process then sits at the last burst peak (Unknown RSS ~ GOMEMLIMIT)
+        // for minutes. Force MADV_DONTNEED so FreeOSMemory actually shrinks RSS.
+        // User GODEBUG is appended (and may override).
+        env["GODEBUG"] = if (DataStore.goDebug.isNotEmpty()) {
+            if (DataStore.goDebug.contains("madvdontneed")) DataStore.goDebug
+            else "madvdontneed=1,${DataStore.goDebug}"
+        } else {
+            "madvdontneed=1"
         }
 
         // fix22: trim the Go runtime heap of the core in every process.
@@ -130,11 +138,17 @@ class SagerNet : Application(),
         // the observed usage, so it does nothing until something balloons.
         // Explicit user variables below still take precedence.
         // NextClave mem (fix23): tighten further - GOGC=30 targets ~1.3x live
-        // data and GOMEMLIMIT=256MiB becomes the soft ceiling for the whole
-        // process. Because these are exported here, memlimit_nc.go sees
-        // GOGC / GOMEMLIMIT already set and leaves them untouched.
+        // data and GOMEMLIMIT becomes the soft ceiling for the whole process.
+        // NextClave mem (fix25): that ceiling was 256MiB, which the runtime
+        // happily filled after a url-test / speed-test burst and then kept as
+        // RSS; it is now 160MiB (see below). Because these are exported here,
+        // memlimit_nc.go sees GOGC / GOMEMLIMIT already set and leaves them
+        // untouched.
         env["GOGC"] = "30"
-        env["GOMEMLIMIT"] = "256MiB"
+        // NextClave mem (fix25): 256MiB was a ceiling the runtime happily filled
+        // after a url-test / speed-test burst and then kept as RSS. 160MiB is
+        // still 6x the live working set of ~40 connections (~25 MiB).
+        env["GOMEMLIMIT"] = "160MiB"
         if (DataStore.environmentVariables.isNotEmpty()) {
             for (variable in DataStore.environmentVariables.split("\n")) {
                 val pos = variable.indexOf('=')

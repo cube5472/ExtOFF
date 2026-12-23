@@ -1,7 +1,7 @@
 diff -ruN a/app/memlimit_nc.go b/app/memlimit_nc.go
 --- a/app/memlimit_nc.go	1970-01-01 00:00:00.000000000 +0000
 +++ b/app/memlimit_nc.go	2026-12-20 06:24:11.669628491 +0000
-@@ -0,0 +1,99 @@
+@@ -0,0 +1,101 @@
 +// NextClave (NC_MEMLIMIT): keep the VPN process' resident set sane on
 +// Android. The stock Go runtime policy is tuned for throughput servers:
 +// GOGC=100 lets the heap double between collections, and freed pages are
@@ -22,11 +22,13 @@ diff -ruN a/app/memlimit_nc.go b/app/memlimit_nc.go
 +//      (pooled buffers move through it), so the GC runs on connection
 +//      churn only - the extra collections cost a fraction of a percent
 +//      of CPU and cap the burst headroom at 1.3x live instead of 2x;
-+//   2. a soft memory limit of 256 MiB (NextClave mem fix23, was 512) - an
++//   2. a soft memory limit of 160 MiB (NextClave mem fix25, was 256 MiB
++//      in fix23, was 512) - an
 +//      extreme-peak backstop: past it
 +//      the GC works harder instead of letting RSS balloon (Go's GC CPU
 +//      limiter bounds the cost; a live heap below the limit is unaffected);
-+//   3. debug.FreeOSMemory() every 2 minutes (NextClave mem fix23, was 5) - a
++//   3. debug.FreeOSMemory() every 45 seconds (NextClave mem fix25, was 2
++//      minutes in fix23, was 5) - a
 +//      full GC plus scavenge, so
 +//      freed buffers are returned to the OS promptly instead of decaying
 +//      on the scavenger's own schedule.
@@ -62,8 +64,8 @@ diff -ruN a/app/memlimit_nc.go b/app/memlimit_nc.go
 +
 +const (
 +	ncMemGogc          = 30
-+	ncMemLimitBytes    = int64(256) << 20 // NextClave mem (fix23): was 512 MiB
-+	ncMemScavengeEvery = 2 * time.Minute  // NextClave mem (fix23): was 5 minutes
++	ncMemLimitBytes    = int64(160) << 20 // NextClave mem (fix25): was 256 MiB (fix23), was 512 MiB
++	ncMemScavengeEvery = 45 * time.Second // NextClave mem (fix25): was 2 minutes (fix23), was 5 minutes
 +)
 +
 +var ncMemOnce sync.Once
