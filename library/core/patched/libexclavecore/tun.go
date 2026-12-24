@@ -27,6 +27,7 @@ import (
         "path/filepath"
         "strconv"
         "sync"
+        "sync/atomic"
         "syscall"
         "time"
 
