@@ -354,11 +354,11 @@
         },
         {
             "uniqueId": "com.google.protobuf:protobuf-java",
-            "artifactVersion": "4.36.2"
+            "artifactVersion": "4.37.0"
         },
         {
             "uniqueId": "com.google.zxing:core",
-            "artifactVersion": "3.5.4"
+            "artifactVersion": "3.6.0"
         },
         {
             "uniqueId": "com.jakewharton:process-phoenix",

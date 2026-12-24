@@ -54,13 +54,15 @@ public class SubscriptionBean extends Serializable {
     public String subTitle;
     public String announce;
     public Integer serverInterval;
+    public Boolean allowInsecure;
+    public String pinnedCertificateSha256;
 
     public SubscriptionBean() {
     }
 
     @Override
     public void serializeToBuffer(ByteBufferOutput output) {
-        output.writeInt(11);
+        output.writeInt(13);
         output.writeInt(type);
         output.writeString(link);
         output.writeBoolean(deduplication);
@@ -81,10 +83,12 @@ public class SubscriptionBean extends Serializable {
         output.writeString(subTitle);
         output.writeString(announce);
         output.writeInt(serverInterval);
+        output.writeBoolean(allowInsecure);
+        output.writeString(pinnedCertificateSha256);
     }
 
     public void serializeForShare(ByteBufferOutput output) {
-        output.writeInt(8);
+        output.writeInt(10);
         output.writeInt(type);
         output.writeString(link);
         output.writeBoolean(deduplication);
@@ -97,6 +101,8 @@ public class SubscriptionBean extends Serializable {
         output.writeString(nameFilter1);
         output.writeString(httpHeaders);
         output.writeString(agePrivateKey);
+        output.writeBoolean(allowInsecure);
+        output.writeString(pinnedCertificateSha256);
     }
 
     @Override
@@ -184,6 +190,17 @@ public class SubscriptionBean extends Serializable {
             announce = input.readString();
             serverInterval = input.readInt();
         }
+
+        // NextClave merge (0.17.86): upstream put allowInsecure/pinnedCertificate
+        // at buffer versions 10/11, which the fork already used for spoof/metadata.
+        // In the merged format they live at 12/13; streams written by the shipped
+        // fork (version 11) simply end there and fall back to the defaults below.
+        if (version >= 12) {
+            allowInsecure = input.readBoolean();
+        }
+        if (version >= 13) {
+            pinnedCertificateSha256 = input.readString();
+        }
     }
 
     public void deserializeFromShare(ByteBufferInput input) {
@@ -248,6 +265,13 @@ public class SubscriptionBean extends Serializable {
                 agePrivateKey = "";
             }
         }
+
+        if (version >= 9) {
+            allowInsecure = input.readBoolean();
+        }
+        if (version >= 10) {
+            pinnedCertificateSha256 = input.readString();
+        }
     }
 
     @Override
@@ -275,6 +299,8 @@ public class SubscriptionBean extends Serializable {
         if (subTitle == null) subTitle = "";
         if (announce == null) announce = "";
         if (serverInterval == null) serverInterval = 0;
+        if (allowInsecure == null) allowInsecure = false;
+        if (pinnedCertificateSha256 == null) pinnedCertificateSha256 = "";
     }
 
     public static final Creator<SubscriptionBean> CREATOR = new CREATOR<>() {

@@ -83,6 +83,7 @@
 +	}
 +	return out
 +}
+
 --- a/transport/internet/config.pb.go
 +++ b/transport/internet/config.pb.go
 @@ -522,6 +522,12 @@
@@ -119,6 +120,7 @@
  var File_transport_internet_config_proto protoreflect.FileDescriptor
  
  const file_transport_internet_config_proto_rawDesc = "" +
+
 --- a/transport/internet/dialer.go
 +++ b/transport/internet/dialer.go
 @@ -99,7 +99,7 @@
@@ -157,6 +159,7 @@
  		)
  		if connectionPool != nil {
  			return newTrackedConn(tlsfragmentConn, connectionPool), nil
+
 --- a/transport/internet/tlsfragment/tlsfragment.go
 +++ b/transport/internet/tlsfragment/tlsfragment.go
 @@ -19,7 +19,7 @@

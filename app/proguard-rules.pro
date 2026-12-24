@@ -1,7 +1,6 @@
 -repackageclasses ''
--allowaccessmodification
 
--keep class io.nekohasekai.sagernet.** { *;}
+-keep class io.nekohasekai.sagernet.** { *; }
 -keep class com.github.exclavenetwork.exclave.core.app.observatory.** { *; }
 
 # SnakeYaml
@@ -22,7 +21,7 @@
 }
 
 -dontobfuscate
--keepattributes SourceFile
+-keepattributes SourceFile,LineNumberTable
 
 -dontwarn java.beans.BeanInfo
 -dontwarn java.beans.FeatureDescriptor

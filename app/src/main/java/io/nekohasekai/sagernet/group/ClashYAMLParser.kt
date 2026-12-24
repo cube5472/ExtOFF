@@ -31,6 +31,7 @@ import io.nekohasekai.sagernet.fmt.hysteria2.Hysteria2Bean
 import io.nekohasekai.sagernet.fmt.mieru.MieruBean
 // NextClave (NC_MASQUE): mihomo "type: masque" (Cloudflare WARP over MASQUE)
 import io.nekohasekai.sagernet.fmt.masque.MASQUEBean
+import io.nekohasekai.sagernet.fmt.naive.NaiveBean
 import io.nekohasekai.sagernet.fmt.shadowquic.ShadowQUICBean
 import io.nekohasekai.sagernet.fmt.shadowquic.supportedShadowQUICCongestionControl
 import io.nekohasekai.sagernet.fmt.shadowsocks.ShadowsocksBean
@@ -1160,6 +1161,25 @@ fun parseClashProxy(proxy: Map<String, Any?>): List<AbstractBean> {
                     else -> "cubic"
                 }
                 name = proxy.getString("name")
+            })
+        }
+        "naive" -> {
+            return listOf(NaiveBean().apply {
+                serverAddress = proxy.getString("server") ?: return listOf()
+                serverPort = proxy.getInt("port")?.takeIf { it > 0 } ?: return listOf()
+                username = proxy.getString("username")
+                password = proxy.getString("password")
+                sni = proxy.getString("sni")
+                name = proxy.getString("name")
+                proto = when (val protocol = proxy.getString("protocol")) {
+                    "", null -> "https"
+                    "https", "quic" -> protocol
+                    "http" -> return listOf() // not listed in Exclave UI
+                    else -> return listOf()
+                }
+                certificate = proxy.getString("ca")?.takeIf {
+                    it.contains("-----BEGIN ") && it.contains("-----END ") && it.contains(" CERTIFICATE-----")
+                }
             })
         }
         else -> return listOf()

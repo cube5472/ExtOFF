@@ -105,6 +105,8 @@ class GroupSettingsActivity(
         DataStore.subscriptionHTTPHeaders = sub.httpHeaders
         DataStore.subscriptionAgePrivateKey = sub.agePrivateKey
         DataStore.subscriptionSpoofClient = sub.spoofClient ?: 0
+        DataStore.subscriptionAllowInsecure = sub.allowInsecure
+        DataStore.subscriptionPinnedCertificate = sub.pinnedCertificateSha256
         DataStore.frontProxyOutbound = frontProxy
         DataStore.landingProxyOutbound = landingProxy
         DataStore.frontProxy = if (frontProxy >= 0) 1 else 0
@@ -144,6 +146,8 @@ class GroupSettingsActivity(
                 httpHeaders = DataStore.subscriptionHTTPHeaders
                 agePrivateKey = DataStore.subscriptionAgePrivateKey
                 spoofClient = DataStore.subscriptionSpoofClient
+                allowInsecure = DataStore.subscriptionAllowInsecure
+                pinnedCertificateSha256 = DataStore.subscriptionPinnedCertificate
             }
         } else {
             subscription = SubscriptionBean().applyDefaultValues()
@@ -230,6 +234,8 @@ class GroupSettingsActivity(
                 }
             }
         }
+        val allowInsecure = findPreference<SwitchPreference>(Key.SUBSCRIPTION_ALLOW_INSECURE)!!
+        val pinnedCertificate = findPreference<EditTextPreference>(Key.SUBSCRIPTION_PINNED_CERTIFICATE)!!
 
         fun updateGroupType(groupType: Int = DataStore.groupType) {
             val isSubscription = groupType == GroupType.SUBSCRIPTION
@@ -237,6 +243,8 @@ class GroupSettingsActivity(
             subscriptionUpdate.isVisible = isSubscription
             httpHeaders.isVisible = isSubscription
             spoofClient.isVisible = isSubscription
+            allowInsecure.isVisible = isSubscription
+            pinnedCertificate.isVisible = isSubscription
             agePrivateKey.isVisible = isSubscription && (subscriptionType.value as String).toInt() == SubscriptionType.AGE
         }
         updateGroupType()

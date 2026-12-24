@@ -51,6 +51,12 @@ object SIP008Updater : GroupUpdater() {
         } else {
 
             val response = Libexclavecore.newHttpClient().apply {
+                if (subscription.pinnedCertificateSha256.isNotEmpty()) {
+                    pinCertificateSha256(subscription.pinnedCertificateSha256)
+                }
+                if (subscription.allowInsecure) {
+                    insecureSkipVerify()
+                }
                 if (SagerNet.started && DataStore.startedProfile > 0) {
                     useUDS(SagerNet.deviceStorage.noBackupFilesDir.toString() + "/ipc.sock")
                 }

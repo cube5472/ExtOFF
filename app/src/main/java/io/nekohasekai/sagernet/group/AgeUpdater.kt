@@ -58,6 +58,12 @@ object AgeUpdater : GroupUpdater() {
             proxies = data?.let { parseRaw(String(data)) } ?: error(app.getString(R.string.no_proxies_found_in_subscription))
         } else {
             val response = Libexclavecore.newHttpClient().apply {
+                if (subscription.pinnedCertificateSha256.isNotEmpty()) {
+                    pinCertificateSha256(subscription.pinnedCertificateSha256)
+                }
+                if (subscription.allowInsecure) {
+                    insecureSkipVerify()
+                }
                 if (SagerNet.started && DataStore.startedProfile > 0) {
                     useUDS(SagerNet.deviceStorage.noBackupFilesDir.toString() + "/ipc.sock")
                 }

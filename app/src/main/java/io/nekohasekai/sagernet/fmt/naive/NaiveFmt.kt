@@ -51,17 +51,10 @@ fun parseNaive(link: String): NaiveBean {
 }
 
 fun NaiveBean.toUri(proxyOnly: Boolean = false): String {
-    val builder = Libexclavecore.newURL(if (proxyOnly) proto else "naive+$proto")
-    val host = if (sni.isNotEmpty() && proxyOnly) {
-        sni
-    } else {
-        serverAddress
-    }
-    val port = if (proxyOnly) {
-        finalPort
-    } else {
-        serverPort
-    }
+    val builder = Libexclavecore.newURL()
+    builder.scheme = if (proxyOnly) proto else "naive+$proto"
+    val host = if (sni.isNotEmpty() && proxyOnly) sni else serverAddress
+    val port = if (proxyOnly) finalPort else serverPort
     builder.setHostPort(host, port)
     if (username.isNotEmpty()) {
         builder.username = username
@@ -86,12 +79,12 @@ fun NaiveBean.toUri(proxyOnly: Boolean = false): String {
 
 fun NaiveBean.buildNaiveConfig(port: Int, username: String = "", password: String = ""): String {
     return GsonBuilder().setPrettyPrinting().create().toJson(JsonObject().apply {
-        val url = Libexclavecore.newURL("socks").apply {
-            setHostPort(LOCALHOST, port)
-            if (username.isNotEmpty() && password.isNotEmpty()) {
-                this.username = username
-                this.password = password
-            }
+        val url = Libexclavecore.newURL()
+        url.scheme = "socks"
+        url.setHostPort(LOCALHOST, port)
+        if (username.isNotEmpty() || password.isNotEmpty()) {
+            url.username = username
+            url.password = password
         }
         addProperty("listen", url.string)
         // NaïveProxy v130.0.6723.40-2 release notes:
@@ -103,9 +96,13 @@ fun NaiveBean.buildNaiveConfig(port: Int, username: String = "", password: Strin
             addProperty("extra-headers", extraHeaders.listByLine().joinToString("\r\n"))
         }
         if (sni.isNotEmpty()) {
-            addProperty("host-resolver-rules","MAP $sni $finalAddress")
+            if (sni != finalAddress) {
+                addProperty("host-resolver-rules","MAP $sni $finalAddress")
+            }
         } else {
-            addProperty("host-resolver-rules", "MAP $serverAddress $finalAddress")
+            if (serverAddress != finalAddress) {
+                addProperty("host-resolver-rules", "MAP $serverAddress $finalAddress")
+            }
         }
         if (DataStore.logLevel != LogLevel.NONE) {
             addProperty("log", "")
