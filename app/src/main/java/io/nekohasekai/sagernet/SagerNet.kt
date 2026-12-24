@@ -159,11 +159,13 @@ class SagerNet : Application(),
             }
         }
 
-        if (!lastStartupFailed) {
-            env.forEach { (key, value) ->
-                Os.setenv(key, value, true)
-            }
-        } else if (isMainProcess) {
+        // NextClave mem (fix26): always apply the built-in env (madvdontneed,
+        // GOGC, GOMEMLIMIT). The crash-loop guard below is only about
+        // USER-provided variables in DataStore.environmentVariables.
+        env.forEach { (key, value) ->
+            Os.setenv(key, value, true)
+        }
+        if (lastStartupFailed && isMainProcess) {
             // If incorrect environment variables causes panic during Go initialization,
             // users have no chance to open the app and change them back.
             Toast.makeText(this,
@@ -173,11 +175,9 @@ class SagerNet : Application(),
 
         Seq.setContext(this)
 
-        if (!lastStartupFailed) {
-            env.forEach { (key, value) ->
-                // also set environment variables with Go os.Setenv, just in case
-                Libexclavecore.setenv(key, value)
-            }
+        env.forEach { (key, value) ->
+            // also set environment variables with Go os.Setenv, just in case
+            Libexclavecore.setenv(key, value)
         }
 
         if (isMainProcess) {

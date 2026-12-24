@@ -49,11 +49,19 @@ import (
 // log line, see NewPacket.
 var udpQueueDrops uint64
 
-// NextClave mem (fix23)
+// NextClave mem (fix26): 1024 UDP flows x (8 x 16 KiB dispatcher cache
+// + 8 x ~1.5 KiB TUN queue + 1.5 KiB read buffer) is ~150-300 MiB of LIVE
+// memory when the table is full. A phone VPN with background QUIC/HTTP3
+// from many apps fills 1024 slots and stays there for hours (no TTL
+// sweeper; only inactivity 300 s per flow). 192 flows x 4-deep queues is
+// still 4x a typical phone's concurrent UDP and caps the working set
+// at ~15 MiB.
 const (
-	udpQueueLen     = 8
-	maxUDPTableSize = 1024
+	udpQueueLen     = 4
+	maxUDPTableSize = 192
 	maxTunMTU       = 1500
+	udpIdleTimeout  = 90 * time.Second
+	udpSweepEvery   = 15 * time.Second
 )
 
 func minInt(a, b int32) int32 {
@@ -86,6 +94,9 @@ type Tun2ray struct {
 
 	udpTableMu sync.Mutex
 	udpTable   map[string]*writeQueue
+	// NextClave mem (fix26): TTL sweeper control.
+	udpSweepStop     chan struct{}
+	udpSweepStopOnce sync.Once
 
 	appStats  sync.Map
 	lockTable sync.Map
@@ -158,6 +169,7 @@ func NewTun2ray(config *TunConfig) (*Tun2ray, error) {
 		dumpUID:             config.DumpUID,
 		trafficStats:        config.TrafficStats,
 		udpTable:            make(map[string]*writeQueue),
+		udpSweepStop: make(chan struct{}),
 	}
 	if len(config.Dns6) > 0 {
 		t.dns6 = netip.MustParseAddr(config.Dns6)
@@ -222,6 +234,8 @@ func NewTun2ray(config *TunConfig) (*Tun2ray, error) {
 		resolver:  config.V2Ray.resolver,
 	})
 
+	// NextClave mem (fix26): start the UDP flow TTL sweeper.
+	go t.udpSweeper()
 	return t, nil
 }
 
@@ -239,6 +253,8 @@ func (t *Tun2ray) Close() error {
 	for _, queue := range stale {
 		queue.drain()
 	}
+	// NextClave mem (fix26): stop the UDP flow TTL sweeper.
+	t.udpSweepStopOnce.Do(func() { close(t.udpSweepStop) })
 	t.connectionsLock.Lock()
 	for item := t.connections.Front(); item != nil; item = item.Next() {
 		cancel := item.Value.(context.CancelFunc)
@@ -397,6 +413,16 @@ type packet struct {
 type writeQueue struct {
 	packets chan *packet
 	closed  chan struct{}
+	// NextClave mem (fix26): unix-nano of the last enqueue, read by
+	// the TTL sweeper; and a once so both newPacket and the sweeper can
+	// signal the flow dead without a double close panic.
+	lastActive int64 // atomic
+	closeOnce  sync.Once
+}
+
+// NextClave mem (fix26): idempotent close of the flow's done channel.
+func (q *writeQueue) close() {
+	q.closeOnce.Do(func() { close(q.closed) })
 }
 
 // NextClave mem (fix23): drop everything still queued for a flow and hand the
@@ -410,6 +436,38 @@ func (q *writeQueue) drain() {
 			}
 		default:
 			return
+		}
+	}
+}
+
+// NextClave mem (fix26): periodically drop UDP flows idle for longer than
+// udpIdleTimeout. Lock ordering: udpTableMu is held only to collect and
+// delete the keys; the channel close and the drain happen after it is
+// released, so a pass can never stall NewPacket.
+func (t *Tun2ray) udpSweeper() {
+	ticker := time.NewTicker(udpSweepEvery)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-t.udpSweepStop:
+			return
+		case <-ticker.C:
+		}
+		now := time.Now().UnixNano()
+		var expired []*writeQueue
+		t.udpTableMu.Lock()
+		for key, queue := range t.udpTable {
+			last := atomic.LoadInt64(&queue.lastActive)
+			if last == 0 || now-last < int64(udpIdleTimeout) {
+				continue
+			}
+			delete(t.udpTable, key)
+			expired = append(expired, queue)
+		}
+		t.udpTableMu.Unlock()
+		for _, queue := range expired {
+			queue.close()
+			queue.drain()
 		}
 	}
 }
@@ -466,6 +524,8 @@ func (t *Tun2ray) NewPacket(source v2rayNet.Destination, destination v2rayNet.De
 		data:        data,
 		destination: destination,
 	}:
+		// NextClave mem (fix26): flow activity for the TTL sweeper.
+		atomic.StoreInt64(&queue.lastActive, time.Now().UnixNano())
 	default:
 		data.Release()
 		// Visibility without logcat spam: the first drop of a flow's burst and
@@ -497,7 +557,7 @@ func (t *Tun2ray) newPacket(queue *writeQueue, source v2rayNet.Destination, dest
 			t.udpTableMu.Lock()
 			delete(t.udpTable, natKey)
 			t.udpTableMu.Unlock()
-			close(queue.closed)
+			queue.close()
 			return
 		}
 		ib.Tag = "dns-in"
@@ -521,7 +581,7 @@ func (t *Tun2ray) newPacket(queue *writeQueue, source v2rayNet.Destination, dest
 				t.udpTableMu.Lock()
 				delete(t.udpTable, natKey)
 				t.udpTableMu.Unlock()
-				close(queue.closed)
+				queue.close()
 				if len(packageName) == 0 {
 					newError("blocked UDP from ", source.NetAddr(), " to ", destination.NetAddr(), " by ", u).AtInfo().WriteToLog()
 				} else {
@@ -568,13 +628,16 @@ func (t *Tun2ray) newPacket(queue *writeQueue, source v2rayNet.Destination, dest
 	elem := t.connections.PushBack(cancel)
 	t.connectionsLock.Unlock()
 
-	conn, err := t.v2ray.dialUDP(ctx, destination, time.Second*300)
+	// NextClave mem (fix26): 90 s idle (was 300 s) - matches udpIdleTimeout
+	// and the sweeper, so a dead flow is reclaimed both by its own timer and
+	// by the table sweep.
+	conn, err := t.v2ray.dialUDP(ctx, destination, udpIdleTimeout)
 	if err != nil {
 		newError(err).AtError().WriteToLog(errors.ExportIDToError(ctx))
 		t.udpTableMu.Lock()
 		delete(t.udpTable, natKey)
 		t.udpTableMu.Unlock()
-		close(queue.closed)
+		queue.close()
 		return
 	}
 
@@ -616,9 +679,10 @@ func (t *Tun2ray) newPacket(queue *writeQueue, source v2rayNet.Destination, dest
 		for {
 			select {
 			case <-queue.closed:
-				for packet := range queue.packets {
-					packet.data.Release()
-				}
+				// NextClave mem (fix26): non-blocking drain; the range form
+				// leaked this goroutine whenever the sweeper retired a flow
+				// whose packets channel nobody closes.
+				queue.drain()
 				return
 			case packet := <-queue.packets:
 				_, err := conn.WriteTo(packet.data.Bytes(), &net.UDPAddr{
@@ -659,7 +723,7 @@ func (t *Tun2ray) newPacket(queue *writeQueue, source v2rayNet.Destination, dest
 	t.udpTableMu.Lock()
 	delete(t.udpTable, natKey)
 	t.udpTableMu.Unlock()
-	close(queue.closed)
+	queue.close()
 
 	t.connectionsLock.Lock()
 	t.connections.Remove(elem)

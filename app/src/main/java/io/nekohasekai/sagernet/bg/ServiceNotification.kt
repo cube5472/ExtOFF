@@ -67,6 +67,9 @@ class ServiceNotification(
 
     val trafficStatistics = DataStore.profileTrafficStatistics
     val showDirectSpeed = DataStore.showDirectSpeed
+    // NextClave mem (fix26): read the unit preference once per notification
+    // object instead of on every trafficUpdated callback.
+    private val useIEC = DataStore.useIECUnit
 
     private val callback: ISagerNetServiceCallback by lazy {
         object : ISagerNetServiceCallback.Stub() {
@@ -77,15 +80,15 @@ class ServiceNotification(
                     if (showDirectSpeed) {
                         val speedDetail = (service as Context).getString(
                             R.string.speed_detail, service.getString(
-                                R.string.speed, FormatFileSizeCompat.formatFileSize(service, stats.txRateProxy, DataStore.useIECUnit)
+                                R.string.speed, FormatFileSizeCompat.formatFileSize(service, stats.txRateProxy, useIEC)
                             ), service.getString(
-                                R.string.speed, FormatFileSizeCompat.formatFileSize(service, stats.rxRateProxy, DataStore.useIECUnit)
-                            ), service.getString(
-                                R.string.speed,
-                                FormatFileSizeCompat.formatFileSize(service, stats.txRateDirect, DataStore.useIECUnit)
+                                R.string.speed, FormatFileSizeCompat.formatFileSize(service, stats.rxRateProxy, useIEC)
                             ), service.getString(
                                 R.string.speed,
-                                FormatFileSizeCompat.formatFileSize(service, stats.rxRateDirect, DataStore.useIECUnit)
+                                FormatFileSizeCompat.formatFileSize(service, stats.txRateDirect, useIEC)
+                            ), service.getString(
+                                R.string.speed,
+                                FormatFileSizeCompat.formatFileSize(service, stats.rxRateDirect, useIEC)
                             )
                         )
                         setStyle(NotificationCompat.BigTextStyle().bigText(speedDetail))
@@ -93,9 +96,9 @@ class ServiceNotification(
                     } else {
                         val speedSimple = (service as Context).getString(
                             R.string.traffic, service.getString(
-                                R.string.speed, FormatFileSizeCompat.formatFileSize(service, stats.txRateProxy, DataStore.useIECUnit)
+                                R.string.speed, FormatFileSizeCompat.formatFileSize(service, stats.txRateProxy, useIEC)
                             ), service.getString(
-                                R.string.speed, FormatFileSizeCompat.formatFileSize(service, stats.rxRateProxy, DataStore.useIECUnit)
+                                R.string.speed, FormatFileSizeCompat.formatFileSize(service, stats.rxRateProxy, useIEC)
                             )
                         )
                         setContentText(speedSimple)
@@ -103,8 +106,8 @@ class ServiceNotification(
                     setSubText(
                         service.getString(
                             R.string.traffic,
-                            FormatFileSizeCompat.formatFileSize(service, stats.txTotal, DataStore.useIECUnit),
-                            FormatFileSizeCompat.formatFileSize(service, stats.rxTotal, DataStore.useIECUnit)
+                            FormatFileSizeCompat.formatFileSize(service, stats.txTotal, useIEC),
+                            FormatFileSizeCompat.formatFileSize(service, stats.rxTotal, useIEC)
                         )
                     )
                 }
