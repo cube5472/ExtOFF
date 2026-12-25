@@ -73,6 +73,59 @@ abstract class V2RayInstance(
         v2rayPoint.loadConfig(config.config)
     }
 
+    @Volatile
+    private var dumpStopped = false
+
+    // NextClave mem (fix28): auto heap dump without adb / pprof HTTP.
+    // Reflection keeps local Gradle builds working against an older AAR
+    // that does not yet export Libexclavecore.dumpNow.
+    private fun ncMemDump(tag: String) {
+        runCatching {
+            val dir = File(app.externalAssets, "nc_mem")
+            dir.mkdirs()
+            val cls = Class.forName("libexclavecore.Libexclavecore")
+            cls.getMethod("dumpNow", String::class.java, String::class.java)
+                .invoke(null, dir.absolutePath, tag)
+            Logs.i("nc_mem dump $tag -> ${dir.absolutePath}")
+        }.onFailure {
+            Logs.d("nc_mem dump $tag failed: $it")
+        }
+    }
+
+    private fun startAutoMemDump() {
+        dumpStopped = false
+        runOnDefaultDispatcher {
+            runCatching {
+                delay(15_000L)
+                if (dumpStopped) return@runCatching
+                ncMemDump("15s")
+                val marks = longArrayOf(
+                    15L * 60_000L,
+                    3_600_000L,
+                    3L * 3_600_000L,
+                    6L * 3_600_000L,
+                    12L * 3_600_000L,
+                    24L * 3_600_000L,
+                )
+                var prev = 0L
+                for (at in marks) {
+                    delay(at - prev)
+                    prev = at
+                    if (dumpStopped) return@runCatching
+                    val tag = when (at) {
+                        15L * 60_000L -> "15m"
+                        3_600_000L -> "1h"
+                        3L * 3_600_000L -> "3h"
+                        6L * 3_600_000L -> "6h"
+                        12L * 3_600_000L -> "12h"
+                        else -> "24h"
+                    }
+                    ncMemDump(tag)
+                }
+            }
+        }
+    }
+
     open suspend fun init() {
         v2rayPoint = V2RayInstance()
         buildConfig()
@@ -169,6 +222,7 @@ abstract class V2RayInstance(
         // config.config (ProxyInstance.init, V2RayTestInstance.buildConfig)
         // run strictly before this line.
         config.config = ""
+        startAutoMemDump()
 
         if (config.requireWs) {
             val url = "http://" + joinHostPort(LOCALHOST, config.wsPort) + "/"
@@ -229,6 +283,9 @@ abstract class V2RayInstance(
     @Suppress("EXPERIMENTAL_API_USAGE")
     override fun close() {
         if (isClosed) return
+
+        dumpStopped = true
+        ncMemDump("stop")
 
         for (instance in externalInstances.values) {
             runCatching {
