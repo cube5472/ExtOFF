@@ -102,8 +102,11 @@ type Tun2ray struct {
         udpSweepStop     chan struct{}
         udpSweepStopOnce sync.Once
 
-        appStats  sync.Map
-        lockTable sync.Map
+        // NextClave mem (fix27): plain mutex instead of the upstream condition-var
+        // dance (lost wakeup = goroutine parked forever, pinning the TUN
+        // endpoint). Creating appStats is not a hot path.
+        appStatsMu sync.Mutex
+        appStats   sync.Map
 
         connectionsLock sync.Mutex
         connections     list.List
@@ -257,6 +260,9 @@ func (t *Tun2ray) Close() error {
         t.udpTableMu.Unlock()
         for _, queue := range stale {
                 queue.drain()
+                if queue.closer != nil {
+                        _ = queue.closer.Close()
+                }
         }
         // NextClave mem (fix26): stop the UDP flow TTL sweeper.
         t.udpSweepStopOnce.Do(func() { close(t.udpSweepStop) })
@@ -348,23 +354,18 @@ func (t *Tun2ray) NewConnection(source v2rayNet.Destination, destination v2rayNe
                 if iStats, exists := t.appStats.Load(uid); exists {
                         stats = iStats.(*appStats)
                 } else {
-                        iCond, loaded := t.lockTable.LoadOrStore(uid, sync.NewCond(&sync.Mutex{}))
-                        cond := iCond.(*sync.Cond)
-                        if loaded {
-                                cond.L.Lock()
-                                cond.Wait()
-                                iStats, exists = t.appStats.Load(uid)
-                                if !exists {
-                                        panic("unexpected sync read failed")
-                                }
+                        // NextClave mem (fix27): upstream used a condition variable: an
+                        // unpredicated Wait and a broadcast without holding the lock.
+                        // A lost wakeup parked the connection goroutine forever and
+                        // leaked the netstack endpoint (64-256 KiB live each).
+                        t.appStatsMu.Lock()
+                        if iStats, exists := t.appStats.Load(uid); exists {
                                 stats = iStats.(*appStats)
-                                cond.L.Unlock()
                         } else {
                                 stats = &appStats{}
                                 t.appStats.Store(uid, stats)
-                                t.lockTable.Delete(uid)
-                                cond.Broadcast()
                         }
+                        t.appStatsMu.Unlock()
                 }
                 stats.tcpConn.Add(1)
                 stats.tcpConnTotal.Add(1)
@@ -382,6 +383,14 @@ func (t *Tun2ray) NewConnection(source v2rayNet.Destination, destination v2rayNe
         t.connectionsLock.Lock()
         elem := t.connections.PushBack(cancel)
         t.connectionsLock.Unlock()
+        // NextClave mem (fix27): failed dials leaked the list element and
+        // the cancelCtx tree. Remove on every exit path.
+        defer func() {
+                t.connectionsLock.Lock()
+                t.connections.Remove(elem)
+                t.connectionsLock.Unlock()
+                cancel()
+        }()
 
         ctx = v2log.ContextWithAccessMessage(ctx, &v2log.AccessMessage{
                 From:   source,
@@ -403,9 +412,6 @@ func (t *Tun2ray) NewConnection(source v2rayNet.Destination, destination v2rayNe
                 return io.EOF
         })
 
-        t.connectionsLock.Lock()
-        t.connections.Remove(elem)
-        t.connectionsLock.Unlock()
         conn.Close()
         proxyConn.Close()
 }
@@ -423,6 +429,9 @@ type writeQueue struct {
         // signal the flow dead without a double close panic.
         lastActive int64 // atomic
         closeOnce  sync.Once
+        // NextClave mem (fix27): set after dialUDP; sweeper closes it so a
+        // writer stuck in WriteTo (no write deadline) can exit.
+        closer io.Closer
 }
 
 // NextClave mem (fix26): idempotent close of the flow's done channel.
@@ -463,7 +472,10 @@ func (t *Tun2ray) udpSweeper() {
                 t.udpTableMu.Lock()
                 for key, queue := range t.udpTable {
                         last := atomic.LoadInt64(&queue.lastActive)
-                        if last == 0 || now-last < int64(udpIdleTimeout) {
+                        // NextClave mem (fix27): last==0 больше не «вечный зомби» —
+                        // lastActive ставится при создании. last==0 после фикса не бывает,
+                        // а старые нули (не должно быть) истекают как idle.
+                        if now-last < int64(udpIdleTimeout) {
                                 continue
                         }
                         delete(t.udpTable, key)
@@ -473,6 +485,9 @@ func (t *Tun2ray) udpSweeper() {
                 for _, queue := range expired {
                         queue.close()
                         queue.drain()
+                        if queue.closer != nil {
+                                _ = queue.closer.Close()
+                        }
                 }
         }
 }
@@ -495,6 +510,7 @@ func (t *Tun2ray) NewPacket(source v2rayNet.Destination, destination v2rayNet.De
                         packets: make(chan *packet, udpQueueLen),
                         closed:  make(chan struct{}),
                 }
+                atomic.StoreInt64(&queue.lastActive, time.Now().UnixNano())
                 t.udpTable[natKey] = queue
                 go t.newPacket(queue, source, destination, writeBack)
         }
@@ -632,6 +648,14 @@ func (t *Tun2ray) newPacket(queue *writeQueue, source v2rayNet.Destination, dest
         t.connectionsLock.Lock()
         elem := t.connections.PushBack(cancel)
         t.connectionsLock.Unlock()
+        // NextClave mem (fix27): failed dials leaked the list element and
+        // the cancelCtx tree. Remove on every exit path.
+        defer func() {
+                t.connectionsLock.Lock()
+                t.connections.Remove(elem)
+                t.connectionsLock.Unlock()
+                cancel()
+        }()
 
         // NextClave mem (fix26): 90 s idle (was 300 s) - matches udpIdleTimeout
         // and the sweeper, so a dead flow is reclaimed both by its own timer and
@@ -645,29 +669,27 @@ func (t *Tun2ray) newPacket(queue *writeQueue, source v2rayNet.Destination, dest
                 queue.close()
                 return
         }
+        // NextClave mem (fix27): let the sweeper interrupt a writer stuck
+        // in WriteTo (SetWriteDeadline is a no-op).
+        queue.closer = conn
 
         if t.trafficStats && uid != t.selfUID {
                 var stats *appStats
                 if iStats, exists := t.appStats.Load(uid); exists {
                         stats = iStats.(*appStats)
                 } else {
-                        iCond, loaded := t.lockTable.LoadOrStore(uid, sync.NewCond(&sync.Mutex{}))
-                        cond := iCond.(*sync.Cond)
-                        if loaded {
-                                cond.L.Lock()
-                                cond.Wait()
-                                iStats, exists = t.appStats.Load(uid)
-                                if !exists {
-                                        panic("unexpected sync read failed")
-                                }
+                        // NextClave mem (fix27): upstream used a condition variable: an
+                        // unpredicated Wait and a broadcast without holding the lock.
+                        // A lost wakeup parked the connection goroutine forever and
+                        // leaked the netstack endpoint (64-256 KiB live each).
+                        t.appStatsMu.Lock()
+                        if iStats, exists := t.appStats.Load(uid); exists {
                                 stats = iStats.(*appStats)
-                                cond.L.Unlock()
                         } else {
                                 stats = &appStats{}
                                 t.appStats.Store(uid, stats)
-                                t.lockTable.Delete(uid)
-                                cond.Broadcast()
                         }
+                        t.appStatsMu.Unlock()
                 }
                 stats.udpConn.Add(1)
                 stats.udpConnTotal.Add(1)
@@ -730,8 +752,5 @@ func (t *Tun2ray) newPacket(queue *writeQueue, source v2rayNet.Destination, dest
         t.udpTableMu.Unlock()
         queue.close()
 
-        t.connectionsLock.Lock()
-        t.connections.Remove(elem)
-        t.connectionsLock.Unlock()
         conn.Close()
 }
