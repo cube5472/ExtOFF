@@ -68,6 +68,42 @@ const (
         udpSweepEvery   = 15 * time.Second
 )
 
+// NextClave mem (fix29): mobile VPN idle TCP reaper. Upstream leaves every
+// TCP connection to live until the app sends FIN. Dead/idle app sockets
+// then pin gVisor endpoints, anytls sessions and HTTP/2 splithttp
+// connections for days (heap profile: 193 anytls Process + 238 http2
+// persistConn, 1.2k goroutines, 245 MiB live heap). 5 minutes without I/O
+// is the phone-appropriate idle; active downloads keep resetting the
+// timer on every Read/Write.
+const (
+        tcpIdleTimeout = 5 * time.Minute
+        tcpSweepEvery  = 60 * time.Second
+)
+
+// NextClave mem (fix29)
+type tcpFlow struct {
+        lastActive int64 // atomic unix nano
+        closer     io.Closer
+        cancel     context.CancelFunc
+}
+
+// activityConn обновляет lastActive на каждом Read/Write, чтобы свипер
+// не убил активное соединение.
+type activityConn struct {
+        net.Conn
+        last *int64
+}
+
+func (c *activityConn) Read(p []byte) (int, error) {
+        atomic.StoreInt64(c.last, time.Now().UnixNano())
+        return c.Conn.Read(p)
+}
+
+func (c *activityConn) Write(p []byte) (int, error) {
+        atomic.StoreInt64(c.last, time.Now().UnixNano())
+        return c.Conn.Write(p)
+}
+
 func minInt(a, b int32) int32 {
         if a < b {
                 return a
@@ -114,6 +150,12 @@ type Tun2ray struct {
         protectServer io.Closer
 
         blockedUIDs map[int32]struct{}
+
+        // NextClave mem (fix29): live TCP flows for the idle reaper.
+        tcpTableMu       sync.Mutex
+        tcpTable         map[string]*tcpFlow
+        tcpSweepStop     chan struct{}
+        tcpSweepStopOnce sync.Once
 }
 
 type TunConfig struct {
@@ -177,6 +219,8 @@ func NewTun2ray(config *TunConfig) (*Tun2ray, error) {
                 trafficStats:        config.TrafficStats,
                 udpTable:            make(map[string]*writeQueue),
                 udpSweepStop: make(chan struct{}),
+                tcpTable:     make(map[string]*tcpFlow),
+                tcpSweepStop: make(chan struct{}),
         }
         if len(config.Dns6) > 0 {
                 t.dns6 = netip.MustParseAddr(config.Dns6)
@@ -244,7 +288,47 @@ func NewTun2ray(config *TunConfig) (*Tun2ray, error) {
 
         // NextClave mem (fix26): start the UDP flow TTL sweeper.
         go t.udpSweeper()
+        // NextClave mem (fix29): start the TCP idle reaper.
+        go t.tcpSweeper()
         return t, nil
+}
+
+// NextClave mem (fix29): close TCP flows with no I/O for tcpIdleTimeout.
+// Closing the TUN-side conn wakes buf.Copy in NewConnection, which then
+// closes proxyConn and tears down the anytls / splithttp / h2 chain.
+func (t *Tun2ray) tcpSweeper() {
+        ticker := time.NewTicker(tcpSweepEvery)
+        defer ticker.Stop()
+        for {
+                select {
+                case <-t.tcpSweepStop:
+                        return
+                case <-ticker.C:
+                }
+                now := time.Now().UnixNano()
+                var expired []*tcpFlow
+                t.tcpTableMu.Lock()
+                for key, flow := range t.tcpTable {
+                        last := atomic.LoadInt64(&flow.lastActive)
+                        if now-last < int64(tcpIdleTimeout) {
+                                continue
+                        }
+                        delete(t.tcpTable, key)
+                        expired = append(expired, flow)
+                }
+                t.tcpTableMu.Unlock()
+                for _, flow := range expired {
+                        if flow.closer != nil {
+                                _ = flow.closer.Close()
+                        }
+                        if flow.cancel != nil {
+                                flow.cancel()
+                        }
+                }
+                if len(expired) > 0 {
+                        newError("nc mem (fix29): reaped idle TCP connections: ", len(expired)).AtInfo().WriteToLog()
+                }
+        }
 }
 
 func (t *Tun2ray) Close() error {
@@ -266,6 +350,20 @@ func (t *Tun2ray) Close() error {
         }
         // NextClave mem (fix26): stop the UDP flow TTL sweeper.
         t.udpSweepStopOnce.Do(func() { close(t.udpSweepStop) })
+        // NextClave mem (fix29): stop the TCP reaper and drop remaining flows.
+        t.tcpSweepStopOnce.Do(func() { close(t.tcpSweepStop) })
+        t.tcpTableMu.Lock()
+        staleTcp := t.tcpTable
+        t.tcpTable = make(map[string]*tcpFlow)
+        t.tcpTableMu.Unlock()
+        for _, flow := range staleTcp {
+                if flow.closer != nil {
+                        _ = flow.closer.Close()
+                }
+                if flow.cancel != nil {
+                        flow.cancel()
+                }
+        }
         t.connectionsLock.Lock()
         for item := t.connections.Front(); item != nil; item = item.Next() {
                 cancel := item.Value.(context.CancelFunc)
@@ -391,6 +489,23 @@ func (t *Tun2ray) NewConnection(source v2rayNet.Destination, destination v2rayNe
                 t.connectionsLock.Unlock()
                 cancel()
         }()
+
+        // NextClave mem (fix29): register the flow for the idle reaper and
+        // count I/O so active connections are never reaped.
+        flowKey := source.String() + ">" + destination.String()
+        flow := &tcpFlow{cancel: cancel, closer: conn}
+        atomic.StoreInt64(&flow.lastActive, time.Now().UnixNano())
+        t.tcpTableMu.Lock()
+        if t.tcpTable != nil {
+                t.tcpTable[flowKey] = flow
+        }
+        t.tcpTableMu.Unlock()
+        defer func() {
+                t.tcpTableMu.Lock()
+                delete(t.tcpTable, flowKey)
+                t.tcpTableMu.Unlock()
+        }()
+        conn = &activityConn{Conn: conn, last: &flow.lastActive}
 
         ctx = v2log.ContextWithAccessMessage(ctx, &v2log.AccessMessage{
                 From:   source,
