@@ -12,6 +12,7 @@ import (
 )
 
 // NextClave mem (fix28): CI may grep this literal in libgojni.so / the AAR.
+// NextClave mem (fix30): GOMEMLIMIT 256MiB / GOGC=50.
 const ncMemDumpMarker = "NC_MEMDUMP"
 
 // DumpHeap writes a binary pprof heap profile to path.

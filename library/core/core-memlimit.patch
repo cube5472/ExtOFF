@@ -17,18 +17,18 @@ diff -ruN a/app/memlimit_nc.go b/app/memlimit_nc.go
 +// This file switches the runtime to a phone-friendly policy the moment
 +// libgojni.so is loaded (package init; pure runtime/debug tuning, no
 +// functional change to proxying):
-+//   1. GOGC 30 - collect at 30% heap growth: heap goal is 1.3x live heap
++//   1. GOGC 50 (fix30, was 30) - collect at 50% heap growth: heap goal is 1.5x live heap
 +//      instead of 2x. The data path itself allocates almost nothing
 +//      (pooled buffers move through it), so the GC runs on connection
 +//      churn only - the extra collections cost a fraction of a percent
-+//      of CPU and cap the burst headroom at 1.3x live instead of 2x;
-+//   2. a soft memory limit of 160 MiB (NextClave mem fix25, was 256 MiB
-+//      in fix23, was 512) - an
++//      of CPU and cap the burst headroom at 1.5x live instead of 2x;
++//   2. a soft memory limit of 256 MiB (NextClave mem fix30, was 160 MiB
++//      in fix25, was 256 MiB in fix23, was 512) - an
 +//      extreme-peak backstop: past it
 +//      the GC works harder instead of letting RSS balloon (Go's GC CPU
 +//      limiter bounds the cost; a live heap below the limit is unaffected);
-+//   3. debug.FreeOSMemory() every 45 seconds (NextClave mem fix25, was 2
-+//      minutes in fix23, was 5) - a
++//   3. debug.FreeOSMemory() every 2 minutes (NextClave mem fix30, was 45 s
++//      in fix25, was 2 minutes in fix23, was 5) - a
 +//      full GC plus scavenge, so
 +//      freed buffers are returned to the OS promptly instead of decaying
 +//      on the scavenger's own schedule.
@@ -63,9 +63,9 @@ diff -ruN a/app/memlimit_nc.go b/app/memlimit_nc.go
 +)
 +
 +const (
-+	ncMemGogc          = 30
-+	ncMemLimitBytes    = int64(160) << 20 // NextClave mem (fix25): was 256 MiB (fix23), was 512 MiB
-+	ncMemScavengeEvery = 45 * time.Second // NextClave mem (fix25): was 2 minutes (fix23), was 5 minutes
++	ncMemGogc          = 50
++	ncMemLimitBytes    = int64(256) << 20 // NextClave mem (fix30): was 160 MiB (fix25), was 256 MiB (fix23), was 512 MiB
++	ncMemScavengeEvery = 2 * time.Minute // NextClave mem (fix30): was 45 seconds (fix25), was 2 minutes (fix23), was 5 minutes
 +)
 +
 +var ncMemOnce sync.Once

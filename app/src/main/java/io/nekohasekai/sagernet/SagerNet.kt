@@ -134,21 +134,10 @@ class SagerNet : Application(),
         // dump shows ~88 MB inside the "Unknown" bucket, which is exactly
         // this runtime heap of exclave-core. GOGC=50 keeps the heap near
         // ~1.5x live data instead, trading a bit of CPU for RAM.
-        // GOMEMLIMIT=160MiB is only a safety ceiling: it sits well above
-        // the observed usage, so it does nothing until something balloons.
         // Explicit user variables below still take precedence.
-        // NextClave mem (fix23): tighten further - GOGC=30 targets ~1.3x live
-        // data and GOMEMLIMIT becomes the soft ceiling for the whole process.
-        // NextClave mem (fix25): that ceiling was 256MiB, which the runtime
-        // happily filled after a url-test / speed-test burst and then kept as
-        // RSS; it is now 160MiB (see below). Because these are exported here,
-        // memlimit_nc.go sees GOGC / GOMEMLIMIT already set and leaves them
-        // untouched.
-        env["GOGC"] = "30"
-        // NextClave mem (fix25): 256MiB was a ceiling the runtime happily filled
-        // after a url-test / speed-test burst and then kept as RSS. 160MiB is
-        // still 6x the live working set of ~40 connections (~25 MiB).
-        env["GOMEMLIMIT"] = "160MiB"
+        // fix30: GOGC=50 / GOMEMLIMIT=256MiB — live heap уже 177-193MiB, лимит 160 заставлял GC молотить.
+        env["GOGC"] = "50"
+        env["GOMEMLIMIT"] = "256MiB"
         if (DataStore.environmentVariables.isNotEmpty()) {
             for (variable in DataStore.environmentVariables.split("\n")) {
                 val pos = variable.indexOf('=')

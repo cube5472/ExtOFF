@@ -2610,7 +2610,8 @@ fun buildV2RayConfig(
                     if (balancerBean.probeInterval > 0) {
                         probeInterval = "${balancerBean.probeInterval}s"
                     }
-                    enableConcurrency = true
+                    // NextClave mem (fix30): sequential probes instead of one goroutine per node.
+                    enableConcurrency = false
                     subjectSelector = HashSet(chainOutbounds.map { it.tag })
                 }
                 val observatoryItem = MultiObservatoryObject.MultiObservatoryItem().apply {
