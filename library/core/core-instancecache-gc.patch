@@ -1,0 +1,86 @@
+--- a/common/serial/typed_message.go
++++ b/common/serial/typed_message.go
+@@ -5,6 +5,7 @@ import (
+ 	"reflect"
+ 	"strings"
+ 	"sync"
++	"sync/atomic"
+ 
+ 	"github.com/golang/protobuf/proto"
+ 	"google.golang.org/protobuf/types/known/anypb"
+@@ -19,6 +20,49 @@ const V2RayTypeURLHeader = "types.v2fly.org/"
+ // internal extension fields would be silently zeroed on first use.
+ var instanceCache sync.Map
+ 
++// NextClave mem (fix31): instanceCache is global and nothing ever deletes
++// from it, so every config ever built stays reachable forever: the "stop"
++// heap dump caught SIX retained 6.9 MiB marshaled v2ray.Config blobs
++// (41 MiB) from profile switches / URL tests, plus their original Go trees
++// - the single largest part of the 262 MiB live heap. Scope it: each
++// instance's LoadConfig opens a scope (BeginInstanceScope) so the entries
++// created during that config build are tagged, and the instance's Close
++// ends the scope (EndInstanceScope), dropping exactly that instance's
++// entries. Entries created outside any scope keep scope 0 and are never
++// purged (behavior unchanged for them).
++type ncCacheEntry struct {
++	message proto.Message
++	scope   int64
++}
++
++// ncScopeGen is the config-build scope currently open on this process
++// (0 = no scope open).
++var ncScopeGen atomic.Int64
++
++// BeginInstanceScope opens a config-cache scope for one V2RayInstance.
++// Called from the bind right before LoadJSONConfig; keep the returned id
++// and pass it to EndInstanceScope from the instance's Close.
++func BeginInstanceScope() int64 {
++	return ncScopeGen.Add(1)
++}
++
++// EndInstanceScope drops exactly the instanceCache entries created while
++// the given scope was open. Two instances building configs at the same
++// instant may mis-tag a few tail entries into the newer scope; the
++// consequence is a graceful cache miss (plain Unmarshal, upstream
++// behavior) for those entries, never a correctness break.
++func EndInstanceScope(scope int64) {
++	if scope <= 0 {
++		return
++	}
++	instanceCache.Range(func(key, value any) bool {
++		if e, ok := value.(*ncCacheEntry); ok && e.scope == scope {
++			instanceCache.Delete(key)
++		}
++		return true
++	})
++}
++
+ // ToTypedMessage converts a proto Message into TypedMessage.
+ func ToTypedMessage(message proto.Message) *anypb.Any {
+ 	if message == nil {
+@@ -29,7 +73,7 @@ func ToTypedMessage(message proto.Message) *anypb.Any {
+ 		TypeUrl: V2RayTypeURLHeader + GetMessageType(message),
+ 		Value:   settings,
+ 	}
+-	instanceCache.Store(anyMsg, message)
++	instanceCache.Store(anyMsg, &ncCacheEntry{message: message, scope: ncScopeGen.Load()})
+ 	return anyMsg
+ }
+ 
+@@ -44,7 +88,7 @@ func GetInstanceOf(v *anypb.Any) (proto.Message, error) {
+ 		return nil, errors.New("Serial: nil message")
+ 	}
+ 	if cached, ok := instanceCache.Load(v); ok {
+-		return cached.(proto.Message), nil
++		return cached.(*ncCacheEntry).message, nil
+ 	}
+ 	instance, err := GetInstance(V2TypeFromURL(v.TypeUrl))
+ 	if err != nil {
+@@ -55,6 +99,6 @@ func GetInstanceOf(v *anypb.Any) (proto.Message, error) {
+ 	if err := proto.Unmarshal(v.Value, protoMessage); err != nil {
+ 		return nil, err
+ 	}
+-	instanceCache.Store(v, protoMessage)
++	instanceCache.Store(v, &ncCacheEntry{message: protoMessage, scope: ncScopeGen.Load()})
+ 	return protoMessage, nil
+ }

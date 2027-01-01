@@ -35,6 +35,7 @@ import (
 	"github.com/exclavenetwork/exclave-core/v5/common/buf"
 	"github.com/exclavenetwork/exclave-core/v5/common/net"
 	"github.com/exclavenetwork/exclave-core/v5/common/protocol/udp"
+	core_serial "github.com/exclavenetwork/exclave-core/v5/common/serial"
 	"github.com/exclavenetwork/exclave-core/v5/common/signal"
 	"github.com/exclavenetwork/exclave-core/v5/features"
 	"github.com/exclavenetwork/exclave-core/v5/features/dns"
@@ -90,6 +91,7 @@ type V2RayInstance struct {
 	statsManager stats.Manager
 	observatory  features.TaggedFeatures
 	resolver     func(domain string) ([]net.IP, error)
+	cacheScope   int64
 }
 
 func (instance *V2RayInstance) WithLocalResolver(localResolver LocalResolver) {
@@ -169,6 +171,12 @@ func (instance *V2RayInstance) LoadConfig(content string) error {
 	if instance.started {
 		return errors.New("instance already started")
 	}
+	// NextClave mem (fix31): tag every config object cached by
+	// serial.instanceCache with this instance's scope, so Close() can drop
+	// exactly this instance's config tree. Profile switches and URL tests
+	// otherwise accumulate their whole parsed config in the global cache
+	// forever (six 6.9 MiB marshaled v2ray.Config blobs in the "stop" dump).
+	instance.cacheScope = core_serial.BeginInstanceScope()
 	config, err := serial.LoadJSONConfig(strings.NewReader(content))
 	if err != nil {
 		return err
@@ -218,6 +226,14 @@ func (instance *V2RayInstance) Close() error {
 		return errors.New("instance closed")
 	}
 	instance.closed = true
+	// NextClave mem (fix31): drop this instance's entries from the global
+	// serial.instanceCache BEFORE FreeOSMemory, so the freed config tree is
+	// handed back to the OS immediately instead of waiting for the next
+	// periodic sweep.
+	if instance.cacheScope != 0 {
+		core_serial.EndInstanceScope(instance.cacheScope)
+		instance.cacheScope = 0
+	}
 	if instance.started {
 		instance.core.Close()
 		instance.core = nil

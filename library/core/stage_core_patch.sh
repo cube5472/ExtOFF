@@ -185,6 +185,20 @@ if [ ! -f "$PATCH_FILE13" ]; then
   echo "ERROR: $PATCH_FILE13 not found" >&2
   exit 1
 fi
+
+# NextClave mem (fix31): the instanceCache config leak. core-disorder.patch
+# pins every loaded config tree in a global sync.Map forever - the "stop"
+# heap dump caught SIX retained 6.9 MiB marshaled v2ray.Config blobs
+# (41 MiB) from profile switches / URL tests, plus their original Go trees:
+# the single largest part of the 262 MiB live heap. This patch adds
+# instance-scoped purge (BeginInstanceScope / EndInstanceScope); the bind's
+# LoadConfig opens the scope, Close drops the entries. It must apply right
+# after core-disorder.patch, which creates the cache it scopes.
+PATCH_FILE14="core-instancecache-gc.patch"
+if [ ! -f "$PATCH_FILE14" ]; then
+  echo "ERROR: $PATCH_FILE14 not found" >&2
+  exit 1
+fi
 # 1. Temporarily strip the replace directive so `go mod download` fetches the
 #    pinned upstream module into the module cache.
 cp go.mod go.mod.with-replace
@@ -213,6 +227,8 @@ chmod -R u+w core-patched
 
 # 4. Apply the patches. Any failure must abort the build.
 patch -d core-patched -p1 --forward < "$PATCH_FILE"
+# NextClave mem (fix31): scope the instanceCache created by the patch above.
+patch -d core-patched -p1 --forward < "$PATCH_FILE14"
 patch -d core-patched -p1 --forward < "$PATCH_FILE2"
 patch -d core-patched -p1 --forward < "$PATCH_FILE3"
 patch -d core-patched -p1 --forward < "$PATCH_FILE4"
@@ -238,6 +254,7 @@ patch -d core-patched -p1 --forward < "$PATCH_FILE12"
 grep -qF 'func NewTLSFragmentConn(ctx context.Context, conn net.Conn, splitRecord, splitPacket, disorder bool, ttl int, lengths, delays []int32)' \
   core-patched/transport/internet/tlsfragment/tlsfragment.go
 grep -qF 'instanceCache' core-patched/common/serial/typed_message.go
+grep -qF 'EndInstanceScope' core-patched/common/serial/typed_message.go
 grep -qF 'writeByLengths' core-patched/transport/internet/tlsfragment/tlsfragment.go
 grep -qF 'parseRangeSpecs' core-patched/infra/conf/cfgcommon/socketcfg/socket.go
 grep -qF 'var realityClientVersion = [3]byte{26, 11, 9}' core-patched/transport/internet/reality/uclient.go
@@ -319,4 +336,4 @@ grep -qF "replace ${AWG_MOD}" go.mod.with-replace ||
 mv -f go.mod.with-replace go.mod
 trap - EXIT
 
-echo ">> core-patched ready (disorder + byte-length finalmask + reality client version fix + AmneziaWG + WARP MASQUE + AWG 26f rx padding scan + AWG 26g handshake trailers off + AWG 26h bind reserved-strip guard + XDRIVE transport + XDRIVE mem caps (fix24))"
+echo ">> core-patched ready (disorder + byte-length finalmask + reality client version fix + AmneziaWG + WARP MASQUE + AWG 26f rx padding scan + AWG 26g handshake trailers off + AWG 26h bind reserved-strip guard + XDRIVE transport + XDRIVE mem caps (fix24) + instanceCache scope purge (fix31))"
